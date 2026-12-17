@@ -1,56 +1,46 @@
-# Welcome to your Expo app 👋
+# Bytebank Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicativo mobile do Tech Challenge FIAP, desenvolvido com React Native, Expo e Firebase. As Fases 3 e 4 serão evoluídas neste mesmo projeto.
 
-## Get started
+## Requisitos
 
-1. Install dependencies
+- Node.js compatível com a versão Expo definida no `package.json`
+- npm
+- Expo Go para desenvolvimento inicial ou emulador/dispositivo com development build, conforme as dependências utilizadas
 
-   ```bash
-   npm install
-   ```
+## Configuração do Firebase
 
-2. Start the app
+1. Copie `.env.example` para `.env.local`.
+2. Preencha as variáveis `EXPO_PUBLIC_FIREBASE_*` com a configuração do app web Firebase associado ao projeto.
+3. No Firebase Console, habilite os serviços necessários para a funcionalidade em desenvolvimento. As regras do Firestore e Storage devem restringir os dados ao usuário autenticado.
+4. Não coloque credenciais administrativas/service account no app. As variáveis `EXPO_PUBLIC_*` são incluídas no bundle do cliente; a API key de configuração Firebase não é um segredo e deve ter as restrições de API adequadas.
 
-   ```bash
-   npx expo start
-   ```
+`.env.local` é ignorado pelo Git. Não o inclua no repositório. Para ambientes diferentes, use configurações e projetos Firebase próprios.
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Executar
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Use os comandos apresentados pelo Expo para abrir o app em um emulador ou dispositivo. Para executar a versão web de desenvolvimento:
 
-### Other setup steps
+```bash
+npm run web
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Comandos
 
-## Learn more
+```bash
+npm run lint
+npx tsc --noEmit
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+## Estrutura
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- `src/app/`: rotas Expo Router.
+- `src/shared/firebase/`: inicialização do Firebase Auth, Firestore e Storage.
+- `src/features/`: domínios e funcionalidades do app.
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+O Firebase Auth usa persistência React Native com AsyncStorage. O app ainda está na fundação inicial; regras, telas e funcionalidades serão implementadas por etapas conforme os planos das Fases 3 e 4.

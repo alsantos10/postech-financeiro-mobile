@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "postech-financeiro-mobile",
+    "name": "Bytebank",
     "slug": "postech-financeiro-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "postechfinanceiromobile",
-    "userInterfaceStyle": "automatic",
+    "scheme": "postechfinanceiro",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon"
     },
