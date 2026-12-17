@@ -1,6 +1,6 @@
 # Bytebank Mobile
 
-Aplicativo mobile do Tech Challenge FIAP, desenvolvido com React Native, Expo e Firebase. As Fases 3 e 4 serão evoluídas neste mesmo projeto.
+Aplicativo de gerenciamento financeiro integrado à nuvem para o Tech Challenge FIAP, desenvolvido com React Native, Expo e Firebase. As Fases 3 e 4 serão evoluídas neste mesmo projeto.
 
 ## Requisitos
 
