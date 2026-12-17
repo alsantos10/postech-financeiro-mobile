@@ -35,7 +35,12 @@ npm run web
 ```bash
 npm run lint
 npx tsc --noEmit
+npm test
+npm run test:watch
+npm run test:coverage
 ```
+
+Os testes unitários e de UI não inicializam nem acessam o Firebase. A integração com os emuladores será adicionada junto às regras e aos repositórios Firebase.
 
 ## Estrutura
 
