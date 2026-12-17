@@ -1,19 +1,26 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
-import '@/shared/firebase/config';
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { FirebaseAuthRepository } from '@/features/auth/infrastructure/FirebaseAuthRepository';
+import { AuthProvider } from '@/shared/contexts/AuthContext';
+import { colors } from '@/shared/theme/colors';
 
-SplashScreen.preventAutoHideAsync();
+const authRepository = new FirebaseAuthRepository();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AuthProvider repository={authRepository}>
+        <ThemeProvider
+          value={{
+            ...DefaultTheme,
+            colors: { ...DefaultTheme.colors, background: colors.background },
+          }}>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </ThemeProvider>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
 }
