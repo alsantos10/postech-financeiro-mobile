@@ -70,6 +70,11 @@ export default function AppLayout() {
         sceneStyle: { backgroundColor: colors.background },
       }}>
       <Drawer.Screen name="index" options={{ title: 'Início' }} />
+      <Drawer.Screen name="transactions" options={{ title: 'Transações' }} />
+      <Drawer.Screen
+        name="transaction/[id]"
+        options={{ title: 'Transação', drawerItemStyle: { display: 'none' } }}
+      />
     </Drawer>
   );
 }

@@ -40,15 +40,23 @@ npm run test:watch
 npm run test:coverage
 ```
 
-Os testes unitários e de UI não inicializam nem acessam o Firebase. A integração com os emuladores será adicionada junto às regras e aos repositórios Firebase.
+Os testes unitários e de UI não inicializam nem acessam o Firebase.
 
 ## Estrutura
 
 - `src/app/`: rotas Expo Router.
 - `src/shared/firebase/`: inicialização do Firebase Auth, Firestore e Storage.
 - `src/features/auth/`: contrato, adaptador Firebase e telas de login, cadastro e recuperação.
+- `src/features/transactions/`: domínio, casos de uso, repositório Firestore e validação de transações.
 - `src/shared/contexts/`: sessão global via Context API.
-- `src/shared/firebase/`: inicialização do Firebase Auth, Firestore e Storage.
 - `src/shared/theme/`: tokens visuais Bytebank.
 
-O Firebase Auth usa persistência React Native com AsyncStorage. A tela autenticada está em construção; transações, regras de acesso e funcionalidades financeiras serão adicionadas por etapas conforme os planos das Fases 3 e 4.
+O Firebase Auth usa persistência React Native com AsyncStorage. A área autenticada permite listar, filtrar, criar, editar e excluir transações na subcoleção `users/{uid}/transactions`. Novas transações usam a data atual por padrão; o usuário pode escolher uma data anterior dentro dos últimos 90 dias. A data permanece inalterada ao editar uma transação e aparece no extrato. O valor é armazenado em centavos e formatado como moeda durante a digitação. As consultas usam paginação por cursor e filtros de tipo/subtipo e período; a busca textual e o upload de recibos permanecem em etapas posteriores.
+
+Antes de usar os dados financeiros em um projeto Firebase, publique as regras e índices definidos neste repositório:
+
+```bash
+npx firebase deploy --only firestore:rules,firestore:indexes --project SEU_PROJECT_ID
+```
+
+Use o ID do projeto Firebase configurado no `.env.local` e confirme o projeto de destino antes de publicar.

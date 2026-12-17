@@ -1,0 +1,91 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownsUserData(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function validTransaction(data) {
+      return data.keys().hasAll([
+          'type',
+          'direction',
+          'amountCents',
+          'description',
+          'transactionDate',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'type',
+          'subtype',
+          'direction',
+          'amountCents',
+          'category',
+          'description',
+          'transactionDate',
+          'createdAt',
+          'updatedAt',
+          'receiptUrl',
+          'receiptPath'
+        ])
+        && data.type in ['deposit', 'transfer', 'investment', 'payment']
+        && data.direction in ['income', 'expense']
+        && data.direction == (
+          data.type == 'deposit' || data.type == 'investment' ? 'income' : 'expense'
+        )
+        && data.amountCents is int
+        && data.amountCents > 0
+        && (!('category' in data) || data.category is string)
+        && data.description is string
+        && data.description.size() >= 2
+        && data.transactionDate is timestamp
+        && data.createdAt is timestamp
+        && (
+          data.type == 'investment'
+            ? data.subtype in [
+                'Fundos de investimento',
+                'Tesouro Direto',
+                'Previdência Privada',
+                'Bolsa de Valores'
+              ]
+            : data.type == 'transfer'
+              ? data.subtype in ['PIX', 'DOC', 'TED']
+              : !('subtype' in data)
+        )
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && (!('receiptUrl' in data) || data.receiptUrl is string)
+        && (!('receiptPath' in data) || data.receiptPath is string);
+    }
+
+    match /users/{userId} {
+      allow read, write: if ownsUserData(userId);
+
+      match /transactions/{transactionId} {
+        allow read: if ownsUserData(userId);
+        allow create: if ownsUserData(userId)
+          && validTransaction(request.resource.data)
+          && !('category' in request.resource.data)
+          && request.resource.data.transactionDate >= request.time - duration.value(90, 'd')
+          && request.resource.data.transactionDate <= request.time
+          && request.resource.data.createdAt == request.time;
+        allow update: if ownsUserData(userId)
+          && validTransaction(request.resource.data)
+          && (
+            !('category' in request.resource.data)
+            || (
+              'category' in resource.data
+              && request.resource.data.category == resource.data.category
+            )
+          )
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.transactionDate == resource.data.transactionDate
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if ownsUserData(userId);
+      }
+
+      match /{otherCollection}/{document=**} {
+        allow read, write: if ownsUserData(userId) && otherCollection != 'transactions';
+      }
+    }
+  }
+}

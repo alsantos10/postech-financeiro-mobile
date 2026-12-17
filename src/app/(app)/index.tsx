@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/shared/contexts/AuthContext';
@@ -16,8 +17,27 @@ export default function HomeScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Sua vida financeira em um só lugar</Text>
           <Text style={styles.cardDescription}>
-            Em breve, você poderá acompanhar seu saldo e suas movimentações por aqui.
+            Acompanhe suas movimentações, cadastre transações e mantenha seu histórico financeiro atualizado.
           </Text>
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/(app)/transactions')}
+              style={styles.secondaryAction}>
+              <Text style={styles.secondaryActionText}>Ver transações</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: '/(app)/transaction/[id]',
+                  params: { id: 'new', formKey: String(Date.now()) },
+                })
+              }
+              style={styles.primaryAction}>
+              <Text style={styles.primaryActionText}>Nova transação</Text>
+            </Pressable>
+          </View>
         </View>
       </View>
     </SafeAreaView>
@@ -58,5 +78,30 @@ const styles = StyleSheet.create({
     color: '#E4F0F2',
     fontSize: 14,
     lineHeight: 21,
+  },
+  actions: {
+    gap: 12,
+    marginTop: 6,
+  },
+  secondaryAction: {
+    paddingVertical: 8,
+  },
+  secondaryActionText: {
+    color: colors.onPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  primaryAction: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accent,
+    borderRadius: 9,
+    overflow: 'hidden',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  primaryActionText: {
+    color: colors.onPrimary,
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
