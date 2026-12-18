@@ -1,62 +1,120 @@
 # Bytebank Mobile
 
-Aplicativo de gerenciamento financeiro integrado à nuvem para o Tech Challenge FIAP, desenvolvido com React Native, Expo e Firebase. As Fases 3 e 4 serão evoluídas neste mesmo projeto.
+Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Firebase para o Tech Challenge FIAP. As Fases 3 e 4 evoluem no mesmo projeto mobile.
 
 ## Requisitos
 
-- Node.js compatível com a versão Expo definida no `package.json`
-- npm
-- Expo Go para desenvolvimento inicial ou emulador/dispositivo com development build, conforme as dependências utilizadas
+- Node.js aceito pelo Expo SDK 58: `^22.13.0`, `^24.3.0`, `^26.0.0` ou `>=27.0.0`.
+- npm.
+- Android Studio/emulador Android ou dispositivo com Expo Go. Para iOS, macOS e simulador/dispositivo compatível.
+
+## Funcionalidades atuais
+
+- Autenticação Firebase por e-mail e senha, cadastro, recuperação de senha e sessão persistida com AsyncStorage.
+- Home com saldo consolidado, opção para ocultar o valor e até cinco transações recentes agrupadas por mês.
+- Extrato completo com filtros por tipo, subtipo e período, paginação por cursor e estados de carregamento, erro e lista vazia.
+- Criação, edição e exclusão de transações. Valores são armazenados em centavos; as datas aceitas abrangem hoje e os últimos 90 dias.
+- Saldo e transações recentes são atualizados após alterações.
+
+## Arquitetura e estado
+
+As features seguem camadas de domínio, aplicação, infraestrutura e apresentação onde aplicável. A composição em `src/app/_layout.tsx` conecta os casos de uso aos adaptadores Firebase; telas e contextos de apresentação consomem as operações injetadas, sem importar o repositório concreto.
+
+- `src/features/auth/`: domínio, adaptador Firebase e apresentação de autenticação.
+- `src/features/transactions/`: domínio, casos de uso, repositório Firestore e apresentação de transações.
+- `src/shared/contexts/`: sessão, saldo, transações recentes e operações de transação.
+- `src/shared/firebase/`: configuração e inicialização do Firebase.
+- `src/app/`: rotas Expo Router.
+- `src/app-tests/`: testes de apresentação fora da árvore de rotas do Expo Router.
+
+A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Gráficos do dashboard, busca textual no extrato e upload de recibos também permanecem pendentes.
 
 ## Configuração do Firebase
 
 1. Copie `.env.example` para `.env.local`.
-2. Preencha as variáveis `EXPO_PUBLIC_FIREBASE_*` com a configuração do app web Firebase associado ao projeto.
-3. No Firebase Console, habilite o provedor de e-mail/senha em Authentication. Habilite os demais serviços à medida que forem implementados; as regras do Firestore e Storage devem restringir os dados ao usuário autenticado.
-4. Não coloque credenciais administrativas/service account no app. As variáveis `EXPO_PUBLIC_*` são incluídas no bundle do cliente; a API key de configuração Firebase não é um segredo e deve ter as restrições de API adequadas.
 
-`.env.local` é ignorado pelo Git. Não o inclua no repositório. Para ambientes diferentes, use configurações e projetos Firebase próprios.
+   PowerShell:
+
+   ```powershell
+   if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+   ```
+
+   macOS/Linux:
+
+   ```bash
+   test -f .env.local || cp .env.example .env.local
+   ```
+
+2. Preencha as variáveis `EXPO_PUBLIC_FIREBASE_*` com a configuração do app web Firebase associado ao projeto.
+3. No Firebase Console, habilite o provedor de e-mail/senha em Authentication e crie o banco Firestore.
+4. Antes de usar dados financeiros no projeto, publique as regras e índices do Firestore:
+
+   ```bash
+   npx firebase deploy --only firestore:rules,firestore:indexes --project SEU_PROJECT_ID
+   ```
+
+`.env.local` é ignorado pelo Git. Não o inclua no repositório. As variáveis `EXPO_PUBLIC_*` são incluídas no bundle do cliente; a API key de configuração Firebase não é um segredo e deve ter as restrições de API adequadas. Nunca coloque credenciais administrativas ou service accounts no app.
 
 ## Executar
+
+Instale as dependências e inicie o Expo:
 
 ```bash
 npm install
 npx expo start
 ```
 
-Use os comandos apresentados pelo Expo para abrir o app em um emulador ou dispositivo. Para executar a versão web de desenvolvimento:
+Use `a` no terminal do Expo para abrir o Android ou execute:
 
 ```bash
+npm run android
+```
+
+Para iOS e web:
+
+```bash
+npm run ios
 npm run web
 ```
 
-## Comandos
+Se o Metro estiver em modo localhost e o emulador Android não conseguir conectar:
 
 ```bash
-npm run lint
-npx tsc --noEmit
+adb reverse tcp:8081 tcp:8081
+```
+
+Consulte [ANDROID_LOCAL.md](./ANDROID_LOCAL.md) para instruções de AVD e testes no Windows.
+
+## Testes e qualidade
+
+```bash
 npm test
-npm run test:watch
-npm run test:coverage
+npx tsc --noEmit
+npm run lint
 ```
 
-Os testes unitários e de UI não inicializam nem acessam o Firebase.
-
-## Estrutura
-
-- `src/app/`: rotas Expo Router.
-- `src/shared/firebase/`: inicialização do Firebase Auth, Firestore e Storage.
-- `src/features/auth/`: contrato, adaptador Firebase e telas de login, cadastro e recuperação.
-- `src/features/transactions/`: domínio, casos de uso, repositório Firestore e validação de transações.
-- `src/shared/contexts/`: sessão e saldo globais via Context API.
-- `src/shared/theme/`: tokens visuais Bytebank.
-
-O Firebase Auth usa persistência React Native com AsyncStorage. A área autenticada permite listar, filtrar, criar, editar e excluir transações na subcoleção `users/{uid}/transactions`. A tela inicial exibe o saldo consolidado de todas as transações, calculado pela diferença entre os totais de entradas e saídas; o cálculo usa agregações do Firestore e não é limitado à página ou aos filtros do extrato. O saldo pode ser ocultado e é atualizado após criar, editar ou excluir transações. Novas transações usam a data atual por padrão; o usuário pode escolher uma data anterior dentro dos últimos 90 dias. A data permanece inalterada ao editar uma transação e aparece no extrato. O valor é armazenado em centavos e formatado como moeda durante a digitação. As consultas usam paginação por cursor e filtros de tipo/subtipo e período; a busca textual e o upload de recibos permanecem em etapas posteriores.
-
-Antes de usar os dados financeiros em um projeto Firebase, publique as regras e índices definidos neste repositório:
+Os testes unitários e de UI não inicializam nem acessam o Firebase. Para executar os testes de integração e regras:
 
 ```bash
-npx firebase deploy --only firestore:rules,firestore:indexes --project SEU_PROJECT_ID
+npm run test:integration
 ```
 
-Use o ID do projeto Firebase configurado no `.env.local` e confirme o projeto de destino antes de publicar.
+Para executar testes unitários/UI e integração em sequência:
+
+```bash
+npm run test:all
+```
+
+Os testes de integração usam exclusivamente a Firebase Emulator Suite e o projeto local `demo-postech-financeiro-mobile`, sem carregar `.env.local` nem acessar o projeto Firebase real.
+
+## Firebase Emulator Suite
+
+Pré-requisitos: dependências instaladas com `npm install` e JDK 25 ou superior (a Firebase CLI 16 requer Java 25). `npm run test:integration` inicia Auth, Firestore e Storage, executa as suítes e encerra os emuladores ao final.
+
+Portas locais: Auth `9099`, Firestore `8080` e Storage `9199`. O `.firebaserc` e os comandos de teste selecionam o projeto `demo-*`. As regras do Firestore restringem transações ao UID autenticado e validam campos, tipo/subtipo, direção do saldo, valor em centavos e datas. As restrições de tamanho e tipo de arquivo para recibos serão definidas junto com o fluxo de upload.
+
+## Dados e limitações conhecidas
+
+As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros de tipo/subtipo e período.
+
+Busca textual, upload de recibos e gráficos do dashboard ainda não estão implementados. A estratégia de cache/listeners, as medições de performance e a validação completa de segurança da Fase 4 também permanecem pendentes.
