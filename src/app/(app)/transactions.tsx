@@ -37,6 +37,7 @@ import {
 import { transactionRepository } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { PrimaryButton } from '@/shared/components/PrimaryButton';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import { useBalance } from '@/shared/contexts/BalanceContext';
 import { colors } from '@/shared/theme/colors';
 
 const listTransactions = new ListTransactions(transactionRepository);
@@ -93,6 +94,7 @@ const EMPTY_LIST_STATE: TransactionListState = {
 
 export default function TransactionsScreen() {
   const { user } = useAuth();
+  const { refreshBalance } = useBalance();
   const { refresh } = useLocalSearchParams<{ refresh?: string }>();
   const [defaultDateRange] = useState(() => {
     const { minimumDate, maximumDate } = getTransactionDateBounds();
@@ -281,6 +283,7 @@ export default function TransactionsScreen() {
     setIsDeleting(true);
     try {
       await deleteTransaction.execute(user.uid, transactionPendingDelete.id);
+      void refreshBalance();
       setRefreshVersion((version) => version + 1);
       setTransactionPendingDelete(null);
     } catch (deleteError) {

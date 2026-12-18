@@ -48,10 +48,10 @@ Os testes unitários e de UI não inicializam nem acessam o Firebase.
 - `src/shared/firebase/`: inicialização do Firebase Auth, Firestore e Storage.
 - `src/features/auth/`: contrato, adaptador Firebase e telas de login, cadastro e recuperação.
 - `src/features/transactions/`: domínio, casos de uso, repositório Firestore e validação de transações.
-- `src/shared/contexts/`: sessão global via Context API.
+- `src/shared/contexts/`: sessão e saldo globais via Context API.
 - `src/shared/theme/`: tokens visuais Bytebank.
 
-O Firebase Auth usa persistência React Native com AsyncStorage. A área autenticada permite listar, filtrar, criar, editar e excluir transações na subcoleção `users/{uid}/transactions`. Novas transações usam a data atual por padrão; o usuário pode escolher uma data anterior dentro dos últimos 90 dias. A data permanece inalterada ao editar uma transação e aparece no extrato. O valor é armazenado em centavos e formatado como moeda durante a digitação. As consultas usam paginação por cursor e filtros de tipo/subtipo e período; a busca textual e o upload de recibos permanecem em etapas posteriores.
+O Firebase Auth usa persistência React Native com AsyncStorage. A área autenticada permite listar, filtrar, criar, editar e excluir transações na subcoleção `users/{uid}/transactions`. A tela inicial exibe o saldo consolidado de todas as transações, calculado pela diferença entre os totais de entradas e saídas; o cálculo usa agregações do Firestore e não é limitado à página ou aos filtros do extrato. O saldo pode ser ocultado e é atualizado após criar, editar ou excluir transações. Novas transações usam a data atual por padrão; o usuário pode escolher uma data anterior dentro dos últimos 90 dias. A data permanece inalterada ao editar uma transação e aparece no extrato. O valor é armazenado em centavos e formatado como moeda durante a digitação. As consultas usam paginação por cursor e filtros de tipo/subtipo e período; a busca textual e o upload de recibos permanecem em etapas posteriores.
 
 Antes de usar os dados financeiros em um projeto Firebase, publique as regras e índices definidos neste repositório:
 

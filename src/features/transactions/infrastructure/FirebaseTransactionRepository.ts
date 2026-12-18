@@ -4,6 +4,7 @@ import {
   deleteDoc,
   documentId,
   doc,
+  getAggregateFromServer,
   getDoc,
   getDocs,
   limit,
@@ -11,6 +12,7 @@ import {
   query,
   serverTimestamp,
   startAfter,
+  sum,
   Timestamp,
   updateDoc,
   where,
@@ -161,6 +163,29 @@ export function mapTransactionDocument(
 
 export class FirebaseTransactionRepository implements TransactionRepository {
   constructor(private readonly firestore: Firestore) {}
+
+  async getBalanceCents(userId: string): Promise<number> {
+    const transactionCollection = collection(this.firestore, 'users', userId, 'transactions');
+    const incomeQuery = query(transactionCollection, where('direction', '==', 'income'));
+    const expenseQuery = query(transactionCollection, where('direction', '==', 'expense'));
+    const [incomeSnapshot, expenseSnapshot] = await Promise.all([
+      getAggregateFromServer(incomeQuery, { total: sum('amountCents') }),
+      getAggregateFromServer(expenseQuery, { total: sum('amountCents') }),
+    ]);
+
+    const incomeCents = incomeSnapshot.data().total ?? 0;
+    const expenseCents = expenseSnapshot.data().total ?? 0;
+    const balanceCents = incomeCents - expenseCents;
+    if (
+      !Number.isSafeInteger(incomeCents) ||
+      !Number.isSafeInteger(expenseCents) ||
+      !Number.isSafeInteger(balanceCents)
+    ) {
+      throw new Error('O saldo calculado excede o valor numérico seguro.');
+    }
+
+    return balanceCents;
+  }
 
   async list({
     userId,

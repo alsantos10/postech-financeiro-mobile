@@ -39,6 +39,7 @@ import {
 } from '@/features/transactions/presentation/transactionForm';
 import { PrimaryButton } from '@/shared/components/PrimaryButton';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import { useBalance } from '@/shared/contexts/BalanceContext';
 import { colors } from '@/shared/theme/colors';
 
 const createTransaction = new CreateTransaction(transactionRepository);
@@ -70,6 +71,7 @@ export default function TransactionFormScreen() {
 
 function TransactionFormContent({ formKey, id }: { formKey: string; id: string }) {
   const { user } = useAuth();
+  const { refreshBalance } = useBalance();
   const isEditing = id !== 'new';
   const [selectedTransactionDate, setSelectedTransactionDate] = useState(() =>
     startOfTransactionDay(new Date()),
@@ -174,6 +176,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
         });
       }
 
+      void refreshBalance();
       router.replace({
         pathname: '/(app)/transactions',
         params: { refresh: formKey },

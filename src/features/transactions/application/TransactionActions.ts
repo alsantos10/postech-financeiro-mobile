@@ -23,6 +23,15 @@ export class GetTransaction {
   }
 }
 
+export class GetTransactionBalance {
+  constructor(private readonly repository: TransactionRepository) {}
+
+  async execute(userId: string): Promise<number> {
+    assertIdentifiers(userId);
+    return this.repository.getBalanceCents(userId);
+  }
+}
+
 export class CreateTransaction {
   constructor(private readonly repository: TransactionRepository) {}
 

@@ -6,6 +6,7 @@ const emptyPage: TransactionPage = { items: [], nextCursor: null };
 
 describe('ListTransactions', () => {
   const repository: jest.Mocked<TransactionRepository> = {
+    getBalanceCents: jest.fn(),
     list: jest.fn().mockResolvedValue(emptyPage),
     getById: jest.fn(),
     create: jest.fn(),

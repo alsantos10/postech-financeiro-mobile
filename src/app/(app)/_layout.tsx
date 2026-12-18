@@ -12,6 +12,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { getAuthErrorMessage } from '@/features/auth/presentation/getAuthErrorMessage';
 import { AuthStatusScreen } from '@/shared/components/AuthStatusScreen';
 import { useAuth } from '@/shared/contexts/AuthContext';
+import { BalanceProvider } from '@/shared/contexts/BalanceContext';
 import { colors } from '@/shared/theme/colors';
 
 function AppDrawerContent(props: DrawerContentComponentProps) {
@@ -58,24 +59,26 @@ export default function AppLayout() {
   if (status === 'unauthenticated') return <Redirect href="/(auth)/login" />;
 
   return (
-    <Drawer
-      drawerContent={(props) => <AppDrawerContent {...props} />}
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.primary },
-        headerTintColor: colors.onPrimary,
-        headerTitleStyle: { fontWeight: '700' },
-        drawerActiveTintColor: colors.accent,
-        drawerInactiveTintColor: colors.text,
-        drawerLabelStyle: { fontSize: 15, fontWeight: '600' },
-        sceneStyle: { backgroundColor: colors.background },
-      }}>
-      <Drawer.Screen name="index" options={{ title: 'Início' }} />
-      <Drawer.Screen name="transactions" options={{ title: 'Transações' }} />
-      <Drawer.Screen
-        name="transaction/[id]"
-        options={{ title: 'Transação', drawerItemStyle: { display: 'none' } }}
-      />
-    </Drawer>
+    <BalanceProvider>
+      <Drawer
+        drawerContent={(props) => <AppDrawerContent {...props} />}
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.primary },
+          headerTintColor: colors.onPrimary,
+          headerTitleStyle: { fontWeight: '700' },
+          drawerActiveTintColor: colors.accent,
+          drawerInactiveTintColor: colors.text,
+          drawerLabelStyle: { fontSize: 15, fontWeight: '600' },
+          sceneStyle: { backgroundColor: colors.background },
+        }}>
+        <Drawer.Screen name="index" options={{ title: 'Início' }} />
+        <Drawer.Screen name="transactions" options={{ title: 'Transações' }} />
+        <Drawer.Screen
+          name="transaction/[id]"
+          options={{ title: 'Transação', drawerItemStyle: { display: 'none' } }}
+        />
+      </Drawer>
+    </BalanceProvider>
   );
 }
 

@@ -20,6 +20,7 @@ export interface ListTransactionsQuery {
 }
 
 export interface TransactionRepository {
+  getBalanceCents(userId: string): Promise<number>;
   list(query: ListTransactionsQuery): Promise<TransactionPage>;
   getById(userId: string, transactionId: string): Promise<Transaction | null>;
   create(userId: string, transaction: CreateTransactionInput): Promise<string>;
