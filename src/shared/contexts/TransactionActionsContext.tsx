@@ -1,0 +1,44 @@
+import { createContext, useContext, type ReactNode } from 'react';
+
+import {
+  CreateTransaction,
+  DeleteTransaction,
+  GetTransaction,
+  GetTransactionBalance,
+  UpdateTransaction,
+} from '@/features/transactions/application/TransactionActions';
+import { ListTransactions } from '@/features/transactions/application/ListTransactions';
+
+export interface TransactionActions {
+  createTransaction: CreateTransaction;
+  deleteTransaction: DeleteTransaction;
+  getTransaction: GetTransaction;
+  getTransactionBalance: GetTransactionBalance;
+  listTransactions: ListTransactions;
+  updateTransaction: UpdateTransaction;
+}
+
+const TransactionActionsContext = createContext<TransactionActions | null>(null);
+
+export function TransactionActionsProvider({
+  actions,
+  children,
+}: {
+  actions: TransactionActions;
+  children: ReactNode;
+}) {
+  return (
+    <TransactionActionsContext.Provider value={actions}>
+      {children}
+    </TransactionActionsContext.Provider>
+  );
+}
+
+export function useTransactionActions(): TransactionActions {
+  const context = useContext(TransactionActionsContext);
+  if (!context) {
+    throw new Error('useTransactionActions deve ser usado dentro de TransactionActionsProvider');
+  }
+
+  return context;
+}

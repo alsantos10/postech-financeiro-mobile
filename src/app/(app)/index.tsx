@@ -1,12 +1,34 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import {
+  TRANSACTION_TYPES,
+  type Transaction,
+  type TransactionType,
+} from '@/features/transactions/domain/Transaction';
+import { formatTransactionDate } from '@/features/transactions/domain/transactionDates';
+import { groupTransactionsByMonth } from '@/features/transactions/presentation/groupTransactionsByMonth';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
+import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
 import { colors } from '@/shared/theme/colors';
+
+const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+  [TRANSACTION_TYPES.DEPOSIT]: 'Depósito',
+  [TRANSACTION_TYPES.TRANSFER]: 'Transferência',
+  [TRANSACTION_TYPES.INVESTMENT]: 'Investimento',
+  [TRANSACTION_TYPES.PAYMENT]: 'Pagamento',
+};
 
 function formatCurrency(amountCents: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
@@ -14,20 +36,36 @@ function formatCurrency(amountCents: number): string {
   );
 }
 
+function getTransactionDetails(transaction: Transaction): string {
+  const typeLabel = TRANSACTION_TYPE_LABELS[transaction.type];
+  const subtype = transaction.subtype ? ` · ${transaction.subtype}` : '';
+  return `${typeLabel}${subtype} · ${formatTransactionDate(transaction.transactionDate)}`;
+}
+
 export default function HomeScreen() {
   const { user } = useAuth();
-  const { balanceCents, error, isLoading, refreshBalance } = useBalance();
+  const {
+    balanceCents,
+    error,
+    isLoading,
+    refreshBalance,
+  } = useBalance();
+  const {
+    error: recentError,
+    isLoading: isRecentLoading,
+    transactions: recentTransactions,
+    refreshRecentTransactions,
+  } = useRecentTransactions();
   const [balanceVisible, setBalanceVisible] = useState(true);
   const firstName = user?.displayName?.trim().split(/\s+/)[0];
+  const transactionGroups = groupTransactionsByMonth(recentTransactions);
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.balanceCard}>
           <View style={styles.balanceHeader}>
-            <Text style={styles.greeting}>
-              Olá{firstName ? `, ${firstName}` : ''}!
-            </Text>
+            <Text style={styles.greeting}>Olá{firstName ? `, ${firstName}` : ''}!</Text>
             <Text style={styles.subtitle}>Bem-vindo ao seu espaço financeiro.</Text>
           </View>
 
@@ -77,33 +115,100 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <View style={styles.actionsCard}>
-          <Text style={styles.cardTitle}>Sua vida financeira em um só lugar</Text>
-          <Text style={styles.cardDescription}>
-            Acompanhe suas movimentações, cadastre transações e mantenha seu histórico financeiro
-            atualizado.
-          </Text>
-          <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            router.push({
+              pathname: '/(app)/transaction/[id]',
+              params: { id: 'new', formKey: String(Date.now()) },
+            })
+          }
+          style={styles.primaryAction}>
+          <Text style={styles.primaryActionText}>Nova transação</Text>
+        </Pressable>
+
+        <View style={styles.recentSection}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Transações recentes</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/(app)/transactions')}
-              style={styles.secondaryAction}>
-              <Text style={styles.secondaryActionText}>Ver transações</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                router.push({
-                  pathname: '/(app)/transaction/[id]',
-                  params: { id: 'new', formKey: String(Date.now()) },
-                })
-              }
-              style={styles.primaryAction}>
-              <Text style={styles.primaryActionText}>Nova transação</Text>
+              style={styles.viewAllButton}>
+              <Text style={styles.viewAllText}>Ver todas</Text>
             </Pressable>
           </View>
+
+          {isRecentLoading && recentTransactions.length === 0 ? (
+            <View style={styles.recentLoading}>
+              <Text style={styles.recentStatus}>Carregando transações...</Text>
+              <ActivityIndicator
+                accessibilityLabel="Carregando transações"
+                color={colors.primary}
+                size="small"
+                testID="recent-transactions-loading"
+              />
+            </View>
+          ) : recentError ? (
+            <View style={styles.recentMessage}>
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {recentError}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void refreshRecentTransactions()}
+                style={styles.retryButton}>
+                <Text style={styles.retryButtonText}>Tentar novamente</Text>
+              </Pressable>
+            </View>
+          ) : transactionGroups.length === 0 ? (
+            <Text style={styles.recentStatus}>Nenhuma transação encontrada.</Text>
+          ) : (
+            <View style={styles.monthGroups}>
+              {transactionGroups.map((group) => (
+                <View key={group.key} style={styles.monthSection}>
+                  <Text style={styles.monthLabel}>{group.label}</Text>
+                  <View style={styles.transactionCard}>
+                    {group.transactions.map((transaction, index) => (
+                      <Pressable
+                        key={transaction.id}
+                        accessibilityRole="button"
+                        onPress={() =>
+                          router.push({
+                            pathname: '/(app)/transaction/[id]',
+                            params: { id: transaction.id },
+                          })
+                        }
+                        style={[
+                          styles.transactionRow,
+                          index > 0 && styles.transactionRowSeparated,
+                        ]}>
+                        <View style={styles.transactionDetails}>
+                          <Text numberOfLines={1} style={styles.transactionDescription}>
+                            {transaction.description}
+                          </Text>
+                          <Text numberOfLines={1} style={styles.transactionSubtitle}>
+                            {getTransactionDetails(transaction)}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.transactionAmount,
+                            transaction.direction === 'income'
+                              ? styles.incomeAmount
+                              : styles.expenseAmount,
+                          ]}>
+                          {transaction.direction === 'income' ? '+' : '-'}
+                          {formatCurrency(transaction.amountCents)}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -116,6 +221,7 @@ const styles = StyleSheet.create({
   content: {
     gap: 18,
     padding: 24,
+    paddingBottom: 36,
   },
   balanceCard: {
     backgroundColor: colors.primary,
@@ -188,46 +294,112 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
-  actionsCard: {
-    backgroundColor: '#D9D9D9',
-    borderRadius: 18,
-    gap: 10,
-    padding: 22,
+  primaryAction: {
+    alignItems: 'center',
+    backgroundColor: colors.accent,
+    borderRadius: 12,
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: 16,
   },
-  cardTitle: {
-    color: colors.text,
-    fontSize: 18,
+  primaryActionText: {
+    color: colors.onPrimary,
+    fontSize: 16,
     fontWeight: '700',
   },
-  cardDescription: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 21,
+  recentSection: {
+    gap: 14,
   },
-  actions: {
-    gap: 12,
-    marginTop: 6,
+  sectionHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
-  secondaryAction: {
-    minHeight: 40,
+  sectionTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  viewAllButton: {
     justifyContent: 'center',
+    minHeight: 40,
+    paddingLeft: 8,
   },
-  secondaryActionText: {
+  viewAllText: {
     color: colors.primary,
     fontSize: 14,
     fontWeight: '700',
   },
-  primaryAction: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.accent,
-    borderRadius: 9,
-    overflow: 'hidden',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+  recentStatus: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    paddingVertical: 12,
   },
-  primaryActionText: {
-    color: colors.onPrimary,
+  recentLoading: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  recentMessage: {
+    gap: 6,
+  },
+  errorText: {
+    color: colors.error,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  monthGroups: {
+    gap: 16,
+  },
+  monthSection: {
+    gap: 8,
+  },
+  monthLabel: {
+    color: colors.textSecondary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  transactionCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  transactionRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'space-between',
+    minHeight: 68,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  transactionRowSeparated: {
+    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  transactionDetails: {
+    flex: 1,
+    gap: 5,
+    minWidth: 0,
+  },
+  transactionDescription: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  transactionSubtitle: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+  transactionAmount: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  incomeAmount: {
+    color: colors.primary,
+  },
+  expenseAmount: {
+    color: colors.error,
   },
 });

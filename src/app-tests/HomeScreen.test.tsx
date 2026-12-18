@@ -1,0 +1,121 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import type { Transaction } from '@/features/transactions/domain/Transaction';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { useBalance } from '@/shared/contexts/BalanceContext';
+import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
+import HomeScreen from '@/app/(app)/index';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+}));
+
+jest.mock('expo-symbols', () => ({
+  SymbolView: () => null,
+}));
+
+jest.mock('@/shared/contexts/AuthContext', () => ({
+  useAuth: jest.fn(),
+}));
+
+jest.mock('@/shared/contexts/BalanceContext', () => ({
+  useBalance: jest.fn(),
+}));
+
+jest.mock('@/shared/contexts/RecentTransactionsContext', () => ({
+  useRecentTransactions: jest.fn(),
+}));
+
+const recentTransactions: Transaction[] = [
+  {
+    id: 'transaction-1',
+    type: 'payment',
+    direction: 'expense',
+    amountCents: 1599,
+    description: 'Conta de luz',
+    transactionDate: new Date(2026, 1, 25),
+    createdAt: new Date(2026, 1, 25),
+  },
+];
+
+describe('HomeScreen', () => {
+  const refreshBalance = jest.fn(async () => {});
+  const refreshRecentTransactions = jest.fn(async () => {});
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(useAuth).mockReturnValue({
+      user: { uid: 'user-1', email: 'user@example.com', displayName: 'Ana Teste' },
+      status: 'authenticated',
+      error: null,
+      signIn: jest.fn(async () => {}),
+      signUp: jest.fn(async () => {}),
+      sendPasswordReset: jest.fn(async () => {}),
+      signOut: jest.fn(async () => {}),
+    });
+    jest.mocked(useBalance).mockReturnValue({
+      userId: 'user-1',
+      balanceCents: 5000,
+      isLoading: false,
+      error: null,
+      refreshBalance,
+    });
+    jest.mocked(useRecentTransactions).mockReturnValue({
+      userId: 'user-1',
+      transactions: recentTransactions,
+      isLoading: false,
+      error: null,
+      refreshRecentTransactions,
+    });
+  });
+
+  it('shows recent transactions grouped by month and links to the full statement', async () => {
+    await render(<HomeScreen />);
+
+    expect(screen.getByText('Transações recentes')).toBeTruthy();
+    expect(screen.getByText('Fevereiro de 2026')).toBeTruthy();
+    expect(screen.getByText('Conta de luz')).toBeTruthy();
+    expect(screen.getByText('-R$ 15,99')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Ver todas' }));
+    expect(router.push).toHaveBeenCalledWith('/(app)/transactions');
+  });
+
+  it('allows retrying when recent transactions fail to load', async () => {
+    jest.mocked(useBalance).mockReturnValue({
+      userId: 'user-1',
+      balanceCents: 5000,
+      isLoading: false,
+      error: null,
+      refreshBalance,
+    });
+    jest.mocked(useRecentTransactions).mockReturnValue({
+      userId: 'user-1',
+      transactions: [],
+      isLoading: false,
+      error: 'Falha ao carregar.',
+      refreshRecentTransactions,
+    });
+
+    await render(<HomeScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(refreshRecentTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a centered activity indicator while recent transactions load', async () => {
+    jest.mocked(useRecentTransactions).mockReturnValue({
+      userId: 'user-1',
+      transactions: [],
+      isLoading: true,
+      error: null,
+      refreshRecentTransactions,
+    });
+
+    await render(<HomeScreen />);
+
+    expect(screen.getByText('Carregando transações...')).toBeTruthy();
+    expect(screen.getByTestId('recent-transactions-loading')).toBeTruthy();
+  });
+});

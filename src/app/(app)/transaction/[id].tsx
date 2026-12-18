@@ -13,11 +13,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  CreateTransaction,
-  GetTransaction,
-  UpdateTransaction,
-} from '@/features/transactions/application/TransactionActions';
-import {
   INVESTMENT_SUBTYPES,
   TRANSACTION_TYPES,
   TRANSFER_SUBTYPES,
@@ -29,7 +24,6 @@ import {
   isTransactionDateSelectable,
   startOfTransactionDay,
 } from '@/features/transactions/domain/transactionDates';
-import { transactionRepository } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { TransactionFormField } from '@/features/transactions/presentation/TransactionFormField';
 import {
   formatCurrencyInput,
@@ -40,11 +34,9 @@ import {
 import { PrimaryButton } from '@/shared/components/PrimaryButton';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
+import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
+import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
-
-const createTransaction = new CreateTransaction(transactionRepository);
-const getTransaction = new GetTransaction(transactionRepository);
-const updateTransaction = new UpdateTransaction(transactionRepository);
 
 const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
   { value: TRANSACTION_TYPES.DEPOSIT, label: 'Depósito' },
@@ -72,6 +64,8 @@ export default function TransactionFormScreen() {
 function TransactionFormContent({ formKey, id }: { formKey: string; id: string }) {
   const { user } = useAuth();
   const { refreshBalance } = useBalance();
+  const { refreshRecentTransactions } = useRecentTransactions();
+  const { createTransaction, getTransaction, updateTransaction } = useTransactionActions();
   const isEditing = id !== 'new';
   const [selectedTransactionDate, setSelectedTransactionDate] = useState(() =>
     startOfTransactionDay(new Date()),
@@ -140,7 +134,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     return () => {
       active = false;
     };
-  }, [id, isEditing, loadKey, reset, user?.uid]);
+  }, [getTransaction, id, isEditing, loadKey, reset, user?.uid]);
 
   const onSubmit = async (values: TransactionFormValues) => {
     if (!user?.uid || !id) {
@@ -176,7 +170,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
         });
       }
 
-      void refreshBalance();
+      void Promise.all([refreshBalance(), refreshRecentTransactions()]);
       router.replace({
         pathname: '/(app)/transactions',
         params: { refresh: formKey },

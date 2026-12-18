@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -13,8 +14,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DeleteTransaction } from '@/features/transactions/application/TransactionActions';
-import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import {
   INVESTMENT_SUBTYPES,
   TRANSACTION_TYPES,
@@ -34,14 +33,12 @@ import {
   type TransactionCursor,
   type TransactionFilters,
 } from '@/features/transactions/domain/TransactionQuery';
-import { transactionRepository } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { PrimaryButton } from '@/shared/components/PrimaryButton';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
+import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
+import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
-
-const listTransactions = new ListTransactions(transactionRepository);
-const deleteTransaction = new DeleteTransaction(transactionRepository);
 
 const TYPE_OPTIONS: { value: TransactionType | ''; label: string }[] = [
   { value: '', label: 'Todas' },
@@ -95,6 +92,8 @@ const EMPTY_LIST_STATE: TransactionListState = {
 export default function TransactionsScreen() {
   const { user } = useAuth();
   const { refreshBalance } = useBalance();
+  const { refreshRecentTransactions } = useRecentTransactions();
+  const { deleteTransaction, listTransactions } = useTransactionActions();
   const { refresh } = useLocalSearchParams<{ refresh?: string }>();
   const [defaultDateRange] = useState(() => {
     const { minimumDate, maximumDate } = getTransactionDateBounds();
@@ -185,7 +184,7 @@ export default function TransactionsScreen() {
     return () => {
       active = false;
     };
-  }, [filters, requestKey, user?.uid]);
+  }, [filters, listTransactions, requestKey, user?.uid]);
 
   const applyFilters = () => {
     try {
@@ -283,7 +282,7 @@ export default function TransactionsScreen() {
     setIsDeleting(true);
     try {
       await deleteTransaction.execute(user.uid, transactionPendingDelete.id);
-      void refreshBalance();
+      void Promise.all([refreshBalance(), refreshRecentTransactions()]);
       setRefreshVersion((version) => version + 1);
       setTransactionPendingDelete(null);
     } catch (deleteError) {
@@ -460,7 +459,15 @@ export default function TransactionsScreen() {
         ) : null}
 
         {loading ? (
-          <Text style={styles.status}>Carregando transações...</Text>
+          <View style={styles.loadingState}>
+            <Text style={styles.status}>Carregando transações...</Text>
+            <ActivityIndicator
+              accessibilityLabel="Carregando transações"
+              color={colors.primary}
+              size="small"
+              testID="transactions-loading-indicator"
+            />
+          </View>
         ) : currentListState.items.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>Nenhuma transação encontrada</Text>
@@ -866,8 +873,12 @@ const styles = StyleSheet.create({
   status: {
     color: colors.textSecondary,
     fontSize: 14,
-    paddingVertical: 20,
+    paddingVertical: 12,
     textAlign: 'center',
+  },
+  loadingState: {
+    alignItems: 'center',
+    gap: 4,
   },
   error: {
     color: colors.error,

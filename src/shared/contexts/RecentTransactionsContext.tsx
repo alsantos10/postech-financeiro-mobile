@@ -1,0 +1,124 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import type { Transaction } from '@/features/transactions/domain/Transaction';
+import { useAuth } from '@/shared/contexts/AuthContext';
+import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
+
+interface RecentTransactionsState {
+  userId: string | null;
+  transactions: Transaction[];
+  isLoading: boolean;
+  error: string | null;
+}
+
+interface RecentTransactionsContextValue extends RecentTransactionsState {
+  refreshRecentTransactions: () => Promise<void>;
+}
+
+const EMPTY_STATE: RecentTransactionsState = {
+  userId: null,
+  transactions: [],
+  isLoading: false,
+  error: null,
+};
+
+const PAGE_SIZE = 5;
+const RecentTransactionsContext = createContext<RecentTransactionsContextValue | null>(null);
+
+export function RecentTransactionsProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const { listTransactions } = useTransactionActions();
+  const requestId = useRef(0);
+  const [state, setState] = useState(EMPTY_STATE);
+
+  const loadTransactions = useCallback(
+    async (userId: string, currentRequestId: number) => {
+      try {
+        const page = await listTransactions.execute({ userId, pageSize: PAGE_SIZE });
+        if (requestId.current === currentRequestId) {
+          setState({ userId, transactions: page.items, isLoading: false, error: null });
+        }
+      } catch (error) {
+        if (requestId.current === currentRequestId) {
+          setState({
+            userId,
+            transactions: [],
+            isLoading: false,
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Não foi possível carregar as transações recentes.',
+          });
+        }
+      }
+    },
+    [listTransactions],
+  );
+
+  const refreshRecentTransactions = useCallback(async () => {
+    const userId = user?.uid;
+    const currentRequestId = ++requestId.current;
+
+    if (!userId) {
+      setState(EMPTY_STATE);
+      return;
+    }
+
+    setState((current) =>
+      current.userId === userId
+        ? { ...current, isLoading: true, error: null }
+        : { userId, transactions: [], isLoading: true, error: null },
+    );
+    await loadTransactions(userId, currentRequestId);
+  }, [loadTransactions, user?.uid]);
+
+  useEffect(() => {
+    const userId = user?.uid;
+    if (!userId) return;
+
+    const currentRequestId = ++requestId.current;
+    void loadTransactions(userId, currentRequestId);
+    return () => {
+      requestId.current += 1;
+    };
+  }, [loadTransactions, user?.uid]);
+
+  const value = useMemo<RecentTransactionsContextValue>(() => {
+    const userId = user?.uid ?? null;
+    const matchesUser = state.userId === userId;
+
+    return {
+      userId,
+      transactions: matchesUser ? state.transactions : [],
+      isLoading: matchesUser ? state.isLoading : Boolean(userId),
+      error: matchesUser ? state.error : null,
+      refreshRecentTransactions,
+    };
+  }, [refreshRecentTransactions, state, user?.uid]);
+
+  return (
+    <RecentTransactionsContext.Provider value={value}>
+      {children}
+    </RecentTransactionsContext.Provider>
+  );
+}
+
+export function useRecentTransactions(): RecentTransactionsContextValue {
+  const context = useContext(RecentTransactionsContext);
+  if (!context) {
+    throw new Error(
+      'useRecentTransactions deve ser usado dentro de RecentTransactionsProvider',
+    );
+  }
+
+  return context;
+}
