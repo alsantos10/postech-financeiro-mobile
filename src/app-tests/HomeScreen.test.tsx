@@ -31,7 +31,7 @@ const recentTransactions: Transaction[] = [
   {
     id: 'transaction-1',
     type: 'payment',
-    direction: 'expense',
+    direction: 'outflow',
     amountCents: 1599,
     description: 'Conta de luz',
     transactionDate: new Date(2026, 1, 25),

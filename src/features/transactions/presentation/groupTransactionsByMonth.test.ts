@@ -5,7 +5,7 @@ function createTransaction(id: string, transactionDate: Date): Transaction {
   return {
     id,
     type: 'payment',
-    direction: 'expense',
+    direction: 'outflow',
     amountCents: 1000,
     description: id,
     transactionDate,

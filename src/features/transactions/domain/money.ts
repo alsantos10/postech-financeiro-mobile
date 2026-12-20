@@ -21,7 +21,7 @@ export function calculateBalanceCents(
 ): number {
   return entries.reduce(
     (balance, entry) =>
-      balance + (entry.direction === 'income' ? entry.amountCents : -entry.amountCents),
+      balance + (entry.direction === 'inflow' ? entry.amountCents : -entry.amountCents),
     0,
   );
 }

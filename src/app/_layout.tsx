@@ -10,6 +10,7 @@ import {
   GetTransactionBalance,
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
+import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import { transactionRepository } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { AuthProvider } from '@/shared/contexts/AuthContext';
@@ -18,12 +19,14 @@ import { TransactionActionsProvider } from '@/shared/contexts/TransactionActions
 import { colors } from '@/shared/theme/colors';
 
 const authRepository = new FirebaseAuthRepository();
+const listTransactions = new ListTransactions(transactionRepository);
 const transactionActions = {
   createTransaction: new CreateTransaction(transactionRepository),
   deleteTransaction: new DeleteTransaction(transactionRepository),
   getTransaction: new GetTransaction(transactionRepository),
   getTransactionBalance: new GetTransactionBalance(transactionRepository),
-  listTransactions: new ListTransactions(transactionRepository),
+  getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
+  listTransactions,
   updateTransaction: new UpdateTransaction(transactionRepository),
 };
 

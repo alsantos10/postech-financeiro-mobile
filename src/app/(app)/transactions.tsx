@@ -16,12 +16,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   INVESTMENT_SUBTYPES,
+  isTransactionCategory,
   TRANSACTION_TYPES,
+  TRANSFER_OPERATIONS,
   TRANSFER_SUBTYPES,
   type Transaction,
+  type TransactionCategory,
+  type TransactionOperation,
   type TransactionSubtype,
   type TransactionType,
 } from '@/features/transactions/domain/Transaction';
+import {
+  INVESTMENT_OPERATION_OPTIONS,
+  TRANSACTION_CATEGORY_LABELS,
+  TRANSACTION_CATEGORY_OPTIONS,
+  TRANSACTION_OPERATION_LABELS,
+  TRANSACTION_TYPE_LABELS,
+  TRANSACTION_TYPE_FILTER_OPTIONS,
+  TRANSFER_OPERATION_OPTIONS,
+} from '@/features/transactions/presentation/transactionLabels';
 import {
   endOfTransactionDay,
   formatTransactionDate,
@@ -40,19 +53,11 @@ import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsConte
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
 
-const TYPE_OPTIONS: { value: TransactionType | ''; label: string }[] = [
-  { value: '', label: 'Todas' },
-  { value: TRANSACTION_TYPES.DEPOSIT, label: 'Depósitos' },
-  { value: TRANSACTION_TYPES.TRANSFER, label: 'Transferências' },
-  { value: TRANSACTION_TYPES.INVESTMENT, label: 'Investimentos' },
-  { value: TRANSACTION_TYPES.PAYMENT, label: 'Pagamentos' },
-];
-
-const TYPE_LABELS: Record<TransactionType, string> = {
-  [TRANSACTION_TYPES.DEPOSIT]: 'Depósito',
-  [TRANSACTION_TYPES.TRANSFER]: 'Transferência',
-  [TRANSACTION_TYPES.INVESTMENT]: 'Investimento',
-  [TRANSACTION_TYPES.PAYMENT]: 'Pagamento',
+const OPERATION_OPTIONS = {
+  [TRANSACTION_TYPES.DEPOSIT]: [],
+  [TRANSACTION_TYPES.PAYMENT]: [],
+  [TRANSACTION_TYPES.TRANSFER]: TRANSFER_OPERATION_OPTIONS,
+  [TRANSACTION_TYPES.INVESTMENT]: INVESTMENT_OPERATION_OPTIONS,
 };
 
 function formatCurrency(amountCents: number): string {
@@ -108,6 +113,8 @@ export default function TransactionsScreen() {
   }));
   const [selectedType, setSelectedType] = useState<TransactionType | undefined>();
   const [selectedSubtype, setSelectedSubtype] = useState<TransactionSubtype | undefined>();
+  const [selectedOperation, setSelectedOperation] = useState<TransactionOperation | undefined>();
+  const [selectedCategory, setSelectedCategory] = useState<TransactionCategory | undefined>();
   const [fromDate, setFromDate] = useState<Date | undefined>(defaultDateRange.fromDate);
   const [toDate, setToDate] = useState<Date | undefined>(defaultDateRange.toDate);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
@@ -126,6 +133,8 @@ export default function TransactionsScreen() {
     refreshVersion,
     filters.type,
     filters.subtype,
+    filters.operation,
+    filters.category,
     filters.fromDate?.getTime(),
     filters.toDate?.getTime(),
   ]);
@@ -138,10 +147,23 @@ export default function TransactionsScreen() {
       : selectedType === TRANSACTION_TYPES.TRANSFER
         ? TRANSFER_SUBTYPES
         : [];
+  const operationOptions = selectedType ? OPERATION_OPTIONS[selectedType] : [];
+  const canFilterCategory =
+    selectedType === undefined ||
+    selectedType === TRANSACTION_TYPES.PAYMENT ||
+    selectedType === TRANSACTION_TYPES.TRANSFER;
+  const categoryFilterAllowed =
+    canFilterCategory &&
+    !(
+      selectedType === TRANSACTION_TYPES.TRANSFER &&
+      selectedOperation === TRANSFER_OPERATIONS.RECEIVED
+    );
   const dateBounds = getTransactionDateBounds();
   const filterSummary = [
-    filters.type ? TYPE_LABELS[filters.type] : 'Todos os tipos',
+    filters.type ? TRANSACTION_TYPE_LABELS[filters.type] : 'Todos os tipos',
     filters.subtype,
+    filters.operation ? TRANSACTION_OPERATION_LABELS[filters.operation] : undefined,
+    filters.category ? TRANSACTION_CATEGORY_LABELS[filters.category] : undefined,
     filters.fromDate && filters.toDate
       ? `${formatTransactionDate(filters.fromDate)} a ${formatTransactionDate(filters.toDate)}`
       : 'Qualquer período',
@@ -195,6 +217,8 @@ export default function TransactionsScreen() {
       setFilters({
         ...(selectedType ? { type: selectedType } : {}),
         ...(selectedSubtype ? { subtype: selectedSubtype } : {}),
+        ...(selectedOperation ? { operation: selectedOperation } : {}),
+        ...(selectedCategory ? { category: selectedCategory } : {}),
         ...(fromDate ? { fromDate: startOfTransactionDay(fromDate) } : {}),
         ...(toDate ? { toDate: endOfTransactionDay(toDate) } : {}),
       });
@@ -207,6 +231,8 @@ export default function TransactionsScreen() {
   const clearFilters = () => {
     setSelectedType(undefined);
     setSelectedSubtype(undefined);
+    setSelectedOperation(undefined);
+    setSelectedCategory(undefined);
     setFromDate(defaultDateRange.fromDate);
     setToDate(defaultDateRange.toDate);
     setFilters({
@@ -350,12 +376,23 @@ export default function TransactionsScreen() {
                     accessibilityLabel="Filtrar por tipo de transação"
                     mode="dropdown"
                     onValueChange={(value) => {
-                      const selectedOption = TYPE_OPTIONS.find((option) => option.value === value);
-                      setSelectedType(selectedOption?.value || undefined);
+                      const selectedOption = TRANSACTION_TYPE_FILTER_OPTIONS.find(
+                        (option) => option.value === value,
+                      );
+                      const nextType = selectedOption?.value || undefined;
+                      setSelectedType(nextType);
                       setSelectedSubtype(undefined);
+                      setSelectedOperation(undefined);
+                      if (
+                        nextType !== undefined &&
+                        nextType !== TRANSACTION_TYPES.PAYMENT &&
+                        nextType !== TRANSACTION_TYPES.TRANSFER
+                      ) {
+                        setSelectedCategory(undefined);
+                      }
                     }}
                     selectedValue={selectedType ?? ''}>
-                    {TYPE_OPTIONS.map((option) => (
+                    {TRANSACTION_TYPE_FILTER_OPTIONS.map((option) => (
                       <Picker.Item
                         key={option.value || 'all'}
                         label={option.label}
@@ -379,6 +416,60 @@ export default function TransactionsScreen() {
                       <Picker.Item label="Todos os subtipos" value="" />
                       {subtypeOptions.map((subtype) => (
                         <Picker.Item key={subtype} label={subtype} value={subtype} />
+                      ))}
+                    </Picker>
+                  </View>
+                </View>
+              ) : null}
+              {operationOptions.length > 0 ? (
+                <View style={styles.filterField}>
+                  <Text style={styles.fieldLabel}>Operação</Text>
+                  <View style={styles.pickerContainer}>
+                    <Picker
+                      accessibilityLabel="Filtrar por operação"
+                      mode="dropdown"
+                      onValueChange={(value) => {
+                        const operation = operationOptions.find(
+                          (option) => option.value === value,
+                        )?.value;
+                        setSelectedOperation(operation);
+                        if (operation === TRANSFER_OPERATIONS.RECEIVED) {
+                          setSelectedCategory(undefined);
+                        }
+                      }}
+                      selectedValue={selectedOperation ?? ''}>
+                      <Picker.Item label="Todas as operações" value="" />
+                      {operationOptions.map((option) => (
+                        <Picker.Item
+                          key={option.value}
+                          label={option.label}
+                          value={option.value}
+                        />
+                      ))}
+                    </Picker>
+                  </View>
+                </View>
+              ) : null}
+              {categoryFilterAllowed ? (
+                <View style={styles.filterField}>
+                  <Text style={styles.fieldLabel}>Categoria</Text>
+                  <View style={styles.pickerContainer}>
+                    <Picker
+                      accessibilityLabel="Filtrar por categoria"
+                      mode="dropdown"
+                      onValueChange={(value) =>
+                        setSelectedCategory(
+                          isTransactionCategory(value) ? value : undefined,
+                        )
+                      }
+                      selectedValue={selectedCategory ?? ''}>
+                      <Picker.Item label="Todas as categorias" value="" />
+                      {TRANSACTION_CATEGORY_OPTIONS.map((option) => (
+                        <Picker.Item
+                          key={option.value}
+                          label={option.label}
+                          value={option.value}
+                        />
                       ))}
                     </Picker>
                   </View>
@@ -411,7 +502,7 @@ export default function TransactionsScreen() {
                   </Pressable>
                 </View>
               </View>
-              <Text style={styles.dateHint}>Período disponível: hoje e os últimos 90 dias.</Text>
+              <Text style={styles.dateHint}>Período disponível: hoje e os últimos 12 meses.</Text>
               {datePickerTarget ? (
                 <DateTimePicker
                   display="calendar"
@@ -494,8 +585,14 @@ export default function TransactionsScreen() {
                   <View style={styles.transactionDetails}>
                     <Text style={styles.transactionDescription}>{transaction.description}</Text>
                     <Text style={styles.transactionMeta}>
-                      {TYPE_LABELS[transaction.type]}
+                      {TRANSACTION_TYPE_LABELS[transaction.type]}
                       {transaction.subtype ? ` · ${transaction.subtype}` : ''}
+                      {transaction.operation
+                        ? ` · ${TRANSACTION_OPERATION_LABELS[transaction.operation]}`
+                        : ''}
+                      {transaction.category
+                        ? ` · ${TRANSACTION_CATEGORY_LABELS[transaction.category]}`
+                        : ''}
                     </Text>
                     <Text style={styles.transactionDate}>
                       {formatTransactionDate(transaction.transactionDate)}
@@ -504,9 +601,9 @@ export default function TransactionsScreen() {
                   <Text
                     style={[
                       styles.amount,
-                      transaction.direction === 'income' ? styles.income : styles.expense,
+                      transaction.direction === 'inflow' ? styles.income : styles.expense,
                     ]}>
-                    {transaction.direction === 'income' ? '+' : '−'}
+                    {transaction.direction === 'inflow' ? '+' : '−'}
                     {formatCurrency(transaction.amountCents)}
                   </Text>
                 </View>

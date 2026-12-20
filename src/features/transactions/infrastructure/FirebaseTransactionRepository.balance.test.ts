@@ -39,7 +39,9 @@ describe('FirebaseTransactionRepository.getBalanceCents', () => {
   it('subtracts all expenses from all income aggregates', async () => {
     aggregate
       .mockResolvedValueOnce(aggregateSnapshot(12500))
-      .mockResolvedValueOnce(aggregateSnapshot(3275));
+      .mockResolvedValueOnce(aggregateSnapshot(0))
+      .mockResolvedValueOnce(aggregateSnapshot(3275))
+      .mockResolvedValueOnce(aggregateSnapshot(0));
 
     await expect(repository.getBalanceCents('user-1')).resolves.toBe(9225);
 
@@ -49,22 +51,28 @@ describe('FirebaseTransactionRepository.getBalanceCents', () => {
       'user-1',
       'transactions',
     );
-    expect(where).toHaveBeenNthCalledWith(1, 'direction', '==', 'income');
-    expect(where).toHaveBeenNthCalledWith(2, 'direction', '==', 'expense');
-    expect(sum).toHaveBeenCalledTimes(2);
+    expect(where).toHaveBeenNthCalledWith(1, 'direction', '==', 'inflow');
+    expect(where).toHaveBeenNthCalledWith(2, 'direction', '==', 'income');
+    expect(where).toHaveBeenNthCalledWith(3, 'direction', '==', 'outflow');
+    expect(where).toHaveBeenNthCalledWith(4, 'direction', '==', 'expense');
+    expect(sum).toHaveBeenCalledTimes(4);
     expect(sum).toHaveBeenCalledWith('amountCents');
-    expect(aggregate).toHaveBeenCalledTimes(2);
-    expect(query).toHaveBeenCalledTimes(2);
+    expect(aggregate).toHaveBeenCalledTimes(4);
+    expect(query).toHaveBeenCalledTimes(4);
   });
 
   it('treats missing totals as zero and rejects unsafe aggregate values', async () => {
     aggregate
+      .mockResolvedValueOnce(aggregateSnapshot(null))
+      .mockResolvedValueOnce(aggregateSnapshot(null))
       .mockResolvedValueOnce(aggregateSnapshot(null))
       .mockResolvedValueOnce(aggregateSnapshot(null));
     await expect(repository.getBalanceCents('user-1')).resolves.toBe(0);
 
     aggregate
       .mockResolvedValueOnce(aggregateSnapshot(Number.MAX_SAFE_INTEGER + 1))
+      .mockResolvedValueOnce(aggregateSnapshot(0))
+      .mockResolvedValueOnce(aggregateSnapshot(0))
       .mockResolvedValueOnce(aggregateSnapshot(0));
     await expect(repository.getBalanceCents('user-1')).rejects.toThrow(
       'O saldo calculado excede o valor numérico seguro.',

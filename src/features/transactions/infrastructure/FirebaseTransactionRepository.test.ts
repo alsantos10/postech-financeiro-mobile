@@ -19,7 +19,7 @@ describe('mapTransactionDocument', () => {
       id: 'tx-1',
       type: 'investment',
       subtype: 'Tesouro Direto',
-      direction: 'income',
+      direction: 'inflow',
       amountCents: 15000,
       description: 'Aporte mensal',
       transactionDate: new Date('2026-01-10T12:00:00.000Z'),
@@ -29,7 +29,11 @@ describe('mapTransactionDocument', () => {
 
   it('rejects documents with an inconsistent direction or invalid value', () => {
     expect(() =>
-      mapTransactionDocument('tx-1', { ...validDocument, direction: 'expense' }),
+      mapTransactionDocument('tx-1', {
+        ...validDocument,
+        operation: 'yield',
+        direction: 'outflow',
+      }),
     ).toThrow('Direção inválida');
     expect(() =>
       mapTransactionDocument('tx-1', { ...validDocument, amountCents: 0 }),
@@ -40,5 +44,35 @@ describe('mapTransactionDocument', () => {
     expect(() =>
       mapTransactionDocument('tx-1', { ...validDocument, subtype: 'PIX' }),
     ).toThrow('Subtipo incompatível');
+  });
+
+  it('maps legacy transfer directions and preserves investment movement operations', () => {
+    const transferDocument = {
+      ...validDocument,
+      type: 'transfer',
+      subtype: 'PIX',
+      direction: 'expense',
+      category: undefined,
+    };
+
+    expect(mapTransactionDocument('transfer-1', transferDocument)).toMatchObject({
+      type: 'transfer',
+      subtype: 'PIX',
+      operation: 'sent',
+      direction: 'outflow',
+    });
+
+    expect(
+      mapTransactionDocument('investment-2', {
+        ...validDocument,
+        operation: 'redemption',
+        direction: 'inflow',
+        category: undefined,
+      }),
+    ).toMatchObject({
+      type: 'investment',
+      operation: 'redemption',
+      direction: 'inflow',
+    });
   });
 });

@@ -8,6 +8,7 @@ import {
   GetTransactionBalance,
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
+import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import type { TransactionPage } from '@/features/transactions/domain/TransactionQuery';
 import type {
@@ -97,12 +98,14 @@ describe('TransactionsScreen', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
+    const listTransactions = new ListTransactions(repository);
     jest.mocked(useTransactionActions).mockReturnValue({
       createTransaction: new CreateTransaction(repository),
       deleteTransaction: new DeleteTransaction(repository),
       getTransaction: new GetTransaction(repository),
       getTransactionBalance: new GetTransactionBalance(repository),
-      listTransactions: new ListTransactions(repository),
+      getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
+      listTransactions,
       updateTransaction: new UpdateTransaction(repository),
     });
   });

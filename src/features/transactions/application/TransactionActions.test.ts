@@ -10,6 +10,7 @@ import {
 
 const transactionInput = {
   type: 'payment' as const,
+  category: 'bills_services' as const,
   amountCents: 2500,
   description: 'Conta de luz',
 };
@@ -21,7 +22,7 @@ const createTransactionInput = {
 const transaction: Transaction = {
   id: 'tx-1',
   ...transactionInput,
-  direction: 'expense',
+  direction: 'outflow',
   transactionDate: new Date('2026-03-15T12:00:00.000Z'),
   createdAt: new Date('2026-03-15T12:00:00.000Z'),
 };

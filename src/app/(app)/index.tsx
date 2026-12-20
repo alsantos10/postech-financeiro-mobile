@@ -12,23 +12,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  TRANSACTION_TYPES,
   type Transaction,
-  type TransactionType,
 } from '@/features/transactions/domain/Transaction';
 import { formatTransactionDate } from '@/features/transactions/domain/transactionDates';
 import { groupTransactionsByMonth } from '@/features/transactions/presentation/groupTransactionsByMonth';
+import {
+  TRANSACTION_CATEGORY_LABELS,
+  TRANSACTION_OPERATION_LABELS,
+  TRANSACTION_TYPE_LABELS,
+} from '@/features/transactions/presentation/transactionLabels';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
 import { colors } from '@/shared/theme/colors';
-
-const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
-  [TRANSACTION_TYPES.DEPOSIT]: 'Depósito',
-  [TRANSACTION_TYPES.TRANSFER]: 'Transferência',
-  [TRANSACTION_TYPES.INVESTMENT]: 'Investimento',
-  [TRANSACTION_TYPES.PAYMENT]: 'Pagamento',
-};
 
 function formatCurrency(amountCents: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
@@ -38,8 +34,21 @@ function formatCurrency(amountCents: number): string {
 
 function getTransactionDetails(transaction: Transaction): string {
   const typeLabel = TRANSACTION_TYPE_LABELS[transaction.type];
-  const subtype = transaction.subtype ? ` · ${transaction.subtype}` : '';
-  return `${typeLabel}${subtype} · ${formatTransactionDate(transaction.transactionDate)}`;
+  const operation = transaction.operation
+    ? TRANSACTION_OPERATION_LABELS[transaction.operation]
+    : undefined;
+  const category = transaction.category
+    ? TRANSACTION_CATEGORY_LABELS[transaction.category]
+    : undefined;
+  return [
+    typeLabel,
+    transaction.subtype,
+    operation,
+    category,
+    formatTransactionDate(transaction.transactionDate),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export default function HomeScreen() {
@@ -193,11 +202,11 @@ export default function HomeScreen() {
                         <Text
                           style={[
                             styles.transactionAmount,
-                            transaction.direction === 'income'
+                            transaction.direction === 'inflow'
                               ? styles.incomeAmount
                               : styles.expenseAmount,
                           ]}>
-                          {transaction.direction === 'income' ? '+' : '-'}
+                          {transaction.direction === 'inflow' ? '+' : '-'}
                           {formatCurrency(transaction.amountCents)}
                         </Text>
                       </Pressable>

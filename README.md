@@ -12,8 +12,9 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 
 - Autenticação Firebase por e-mail e senha, cadastro, recuperação de senha e sessão persistida com AsyncStorage.
 - Home com saldo consolidado, opção para ocultar o valor e até cinco transações recentes agrupadas por mês.
-- Extrato completo com filtros por tipo, subtipo e período, paginação por cursor e estados de carregamento, erro e lista vazia.
-- Criação, edição e exclusão de transações. Valores são armazenados em centavos; as datas aceitas abrangem hoje e os últimos 90 dias.
+- Extrato completo com filtros por tipo, subtipo, operação, categoria e período, paginação por cursor e estados de carregamento, erro e lista vazia.
+- Criação, edição e exclusão de movimentações com direção derivada da operação, categorias fixas e valores em centavos; as datas aceitas abrangem hoje e os últimos 12 meses.
+- Área Estatísticas com gráficos de transferências por meio, investimentos por modalidade/operação, saídas por categoria e evolução mensal de entradas e saídas. Cada visão oferece períodos de 1, 3, 6 ou 12 meses e extrato paginado pertinente. Depósitos podem ser isolados pelo filtro de tipo em Transações; não há gráfico exclusivo para eles, e o gráfico mensal agrega todas as entradas.
 - Saldo e transações recentes são atualizados após alterações.
 
 ## Arquitetura e estado
@@ -21,13 +22,13 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 As features seguem camadas de domínio, aplicação, infraestrutura e apresentação onde aplicável. A composição em `src/app/_layout.tsx` conecta os casos de uso aos adaptadores Firebase; telas e contextos de apresentação consomem as operações injetadas, sem importar o repositório concreto.
 
 - `src/features/auth/`: domínio, adaptador Firebase e apresentação de autenticação.
-- `src/features/transactions/`: domínio, casos de uso, repositório Firestore e apresentação de transações.
+- `src/features/transactions/`: domínio, casos de uso, análise paginada, repositório Firestore e apresentação de transações/estatísticas.
 - `src/shared/contexts/`: sessão, saldo, transações recentes e operações de transação.
 - `src/shared/firebase/`: configuração e inicialização do Firebase.
 - `src/app/`: rotas Expo Router.
 - `src/app-tests/`: testes de apresentação fora da árvore de rotas do Expo Router.
 
-A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Gráficos do dashboard, busca textual no extrato e upload de recibos também permanecem pendentes.
+A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Busca textual no extrato, upload de recibos e a migração de investimentos, cartões, perfil e configurações permanecem pendentes.
 
 ## Configuração do Firebase
 
@@ -115,6 +116,6 @@ Portas locais: Auth `9099`, Firestore `8080` e Storage `9199`. O `.firebaserc` e
 
 ## Dados e limitações conhecidas
 
-As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros de tipo/subtipo e período.
+As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros por tipo, subtipo, operação, categoria e período. Os gráficos percorrem todas as páginas do período antes de agregar os dados; os extratos de cada visão mantêm paginação por cursor.
 
-Busca textual, upload de recibos e gráficos do dashboard ainda não estão implementados. A estratégia de cache/listeners, as medições de performance e a validação completa de segurança da Fase 4 também permanecem pendentes.
+Busca textual e upload de recibos ainda não estão implementados. A estratégia de cache/listeners, as medições de performance e a validação completa de segurança da Fase 4 também permanecem pendentes.

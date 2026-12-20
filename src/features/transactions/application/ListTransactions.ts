@@ -5,9 +5,12 @@ import {
   type TransactionPage,
 } from '../domain/TransactionQuery';
 import {
+  INVESTMENT_OPERATIONS,
   INVESTMENT_SUBTYPES,
+  isTransactionCategory,
   TRANSACTION_TYPES,
   TRANSFER_SUBTYPES,
+  TRANSFER_OPERATIONS,
 } from '../domain/Transaction';
 import { isTransactionDateSelectable } from '../domain/transactionDates';
 import type { TransactionRepository } from '../domain/TransactionRepository';
@@ -48,6 +51,33 @@ export class ListTransactions {
       }
     }
 
+    if (filters.operation) {
+      const validOperations =
+        filters.type === TRANSACTION_TYPES.TRANSFER
+          ? Object.values(TRANSFER_OPERATIONS)
+          : filters.type === TRANSACTION_TYPES.INVESTMENT
+            ? Object.values(INVESTMENT_OPERATIONS)
+            : [];
+      if (!validOperations.some((operation) => operation === filters.operation)) {
+        throw new Error('A operação exige um tipo de transação compatível.');
+      }
+    }
+
+    if (filters.category) {
+      if (!isTransactionCategory(filters.category)) {
+        throw new Error('A categoria de filtro é inválida.');
+      }
+      if (
+        (filters.type !== undefined &&
+          filters.type !== TRANSACTION_TYPES.PAYMENT &&
+          filters.type !== TRANSACTION_TYPES.TRANSFER) ||
+        (filters.type === TRANSACTION_TYPES.TRANSFER &&
+          filters.operation === TRANSFER_OPERATIONS.RECEIVED)
+      ) {
+        throw new Error('A categoria exige um pagamento ou uma transferência enviada.');
+      }
+    }
+
     if (
       filters.fromDate &&
       (!Number.isFinite(filters.fromDate.getTime()) ||
@@ -65,7 +95,7 @@ export class ListTransactions {
       (filters.fromDate && !isTransactionDateSelectable(filters.fromDate, referenceDate)) ||
       (filters.toDate && !isTransactionDateSelectable(filters.toDate, referenceDate))
     ) {
-      throw new RangeError('O período deve estar entre hoje e os últimos 90 dias.');
+      throw new RangeError('O período deve estar entre hoje e os últimos 12 meses.');
     }
 
     if (cursor && (!cursor.id.trim() || !Number.isFinite(cursor.transactionDate.getTime()))) {

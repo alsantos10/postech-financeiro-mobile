@@ -30,6 +30,20 @@ describe('ListTransactions', () => {
     });
   });
 
+  it('passes a deposit-only type filter to the repository', async () => {
+    const useCase = new ListTransactions(repository);
+
+    await expect(
+      useCase.execute({ userId: 'user-1', filters: { type: 'deposit' } }),
+    ).resolves.toEqual(emptyPage);
+    expect(repository.list).toHaveBeenCalledWith({
+      userId: 'user-1',
+      filters: { type: 'deposit' },
+      pageSize: 20,
+      cursor: undefined,
+    });
+  });
+
   it('rejects invalid users, page sizes, periods, and cursors', async () => {
     const useCase = new ListTransactions(repository);
 
@@ -60,5 +74,42 @@ describe('ListTransactions', () => {
       }),
     ).rejects.toThrow('O subtipo exige um tipo de transação compatível');
     expect(repository.list).not.toHaveBeenCalled();
+  });
+
+  it('accepts operation and category filters only for compatible transaction types', async () => {
+    const useCase = new ListTransactions(repository);
+
+    await expect(
+      useCase.execute({
+        userId: 'user-1',
+        filters: {
+          type: 'transfer',
+          operation: 'sent',
+          category: 'food',
+        },
+      }),
+    ).resolves.toEqual(emptyPage);
+    expect(repository.list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: {
+          type: 'transfer',
+          operation: 'sent',
+          category: 'food',
+        },
+      }),
+    );
+
+    await expect(
+      useCase.execute({
+        userId: 'user-1',
+        filters: { type: 'transfer', operation: 'received', category: 'food' },
+      }),
+    ).rejects.toThrow('A categoria exige um pagamento ou uma transferência enviada.');
+    await expect(
+      useCase.execute({
+        userId: 'user-1',
+        filters: { type: 'payment', operation: 'sent' },
+      }),
+    ).rejects.toThrow('A operação exige um tipo de transação compatível.');
   });
 });

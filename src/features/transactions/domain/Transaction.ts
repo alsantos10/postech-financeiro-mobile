@@ -22,13 +22,59 @@ export type TransferSubtype = (typeof TRANSFER_SUBTYPES)[number];
 
 export type TransactionSubtype = InvestmentSubtype | TransferSubtype;
 
-export type TransactionDirection = 'income' | 'expense';
+export const TRANSFER_OPERATIONS = {
+  SENT: 'sent',
+  RECEIVED: 'received',
+} as const;
+
+export const INVESTMENT_OPERATIONS = {
+  CONTRIBUTION: 'contribution',
+  REDEMPTION: 'redemption',
+  YIELD: 'yield',
+} as const;
+
+export const TRANSACTION_OPERATIONS = {
+  ...TRANSFER_OPERATIONS,
+  ...INVESTMENT_OPERATIONS,
+} as const;
+
+export type TransactionOperation =
+  (typeof TRANSACTION_OPERATIONS)[keyof typeof TRANSACTION_OPERATIONS];
+
+export const TRANSACTION_DIRECTIONS = {
+  INFLOW: 'inflow',
+  OUTFLOW: 'outflow',
+} as const;
+
+export type TransactionDirection =
+  (typeof TRANSACTION_DIRECTIONS)[keyof typeof TRANSACTION_DIRECTIONS];
+
+export const TRANSACTION_CATEGORIES = {
+  HOUSING: 'housing',
+  FOOD: 'food',
+  TRANSPORT: 'transport',
+  HEALTH: 'health',
+  EDUCATION: 'education',
+  LEISURE: 'leisure',
+  SHOPPING: 'shopping',
+  BILLS_SERVICES: 'bills_services',
+  OTHER: 'other',
+} as const;
+
+export type TransactionCategory =
+  (typeof TRANSACTION_CATEGORIES)[keyof typeof TRANSACTION_CATEGORIES];
+
+export function isTransactionCategory(value: unknown): value is TransactionCategory {
+  return Object.values(TRANSACTION_CATEGORIES).some((category) => category === value);
+}
 
 export interface Transaction {
   id: string;
   type: TransactionType;
   subtype?: TransactionSubtype;
+  operation?: TransactionOperation;
   direction: TransactionDirection;
+  category?: TransactionCategory;
   amountCents: number;
   description: string;
   transactionDate: Date;
@@ -59,13 +105,33 @@ export function mapLegacyTransactionType(type: string): TransactionType {
   }
 }
 
-export function getTransactionDirection(type: TransactionType): TransactionDirection {
+export function getTransactionDirection(
+  type: TransactionType,
+  operation?: TransactionOperation,
+): TransactionDirection {
   switch (type) {
     case TRANSACTION_TYPES.DEPOSIT:
-    case TRANSACTION_TYPES.INVESTMENT:
-      return 'income';
+      return TRANSACTION_DIRECTIONS.INFLOW;
     case TRANSACTION_TYPES.TRANSFER:
+      if (operation === TRANSFER_OPERATIONS.SENT) {
+        return TRANSACTION_DIRECTIONS.OUTFLOW;
+      }
+      if (operation === TRANSFER_OPERATIONS.RECEIVED) {
+        return TRANSACTION_DIRECTIONS.INFLOW;
+      }
+      throw new Error('Selecione se a transferência foi enviada ou recebida.');
     case TRANSACTION_TYPES.PAYMENT:
-      return 'expense';
+      return TRANSACTION_DIRECTIONS.OUTFLOW;
+    case TRANSACTION_TYPES.INVESTMENT:
+      if (operation === INVESTMENT_OPERATIONS.CONTRIBUTION) {
+        return TRANSACTION_DIRECTIONS.OUTFLOW;
+      }
+      if (
+        operation === INVESTMENT_OPERATIONS.REDEMPTION ||
+        operation === INVESTMENT_OPERATIONS.YIELD
+      ) {
+        return TRANSACTION_DIRECTIONS.INFLOW;
+      }
+      throw new Error('Selecione a operação do investimento.');
   }
 }

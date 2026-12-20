@@ -4,6 +4,8 @@ import type { TransactionFilters, TransactionCursor, TransactionPage } from './T
 export interface TransactionInput {
   type: Transaction['type'];
   subtype?: Transaction['subtype'];
+  operation?: Transaction['operation'];
+  category?: Transaction['category'];
   amountCents: number;
   description: string;
 }

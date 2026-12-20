@@ -1,8 +1,16 @@
-import type { Transaction, TransactionSubtype, TransactionType } from './Transaction';
+import type {
+  Transaction,
+  TransactionCategory,
+  TransactionOperation,
+  TransactionSubtype,
+  TransactionType,
+} from './Transaction';
 
 export interface TransactionFilters {
   type?: TransactionType;
   subtype?: TransactionSubtype;
+  operation?: TransactionOperation;
+  category?: TransactionCategory;
   fromDate?: Date;
   toDate?: Date;
 }

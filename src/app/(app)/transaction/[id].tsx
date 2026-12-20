@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { Picker } from '@react-native-picker/picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -14,10 +15,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   INVESTMENT_SUBTYPES,
+  INVESTMENT_OPERATIONS,
+  isTransactionCategory,
   TRANSACTION_TYPES,
   TRANSFER_SUBTYPES,
+  TRANSFER_OPERATIONS,
+  type TransactionOperation,
   type TransactionType,
 } from '@/features/transactions/domain/Transaction';
+import {
+  INVESTMENT_OPERATION_OPTIONS,
+  TRANSACTION_CATEGORY_OPTIONS,
+  TRANSACTION_TYPE_OPTIONS,
+  TRANSFER_OPERATION_OPTIONS,
+} from '@/features/transactions/presentation/transactionLabels';
 import {
   formatTransactionDate,
   getTransactionDateBounds,
@@ -37,13 +48,6 @@ import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
-
-const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
-  { value: TRANSACTION_TYPES.DEPOSIT, label: 'Depósito' },
-  { value: TRANSACTION_TYPES.TRANSFER, label: 'Transferência' },
-  { value: TRANSACTION_TYPES.INVESTMENT, label: 'Investimento' },
-  { value: TRANSACTION_TYPES.PAYMENT, label: 'Pagamento' },
-];
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Não foi possível salvar a transação.';
@@ -91,20 +95,34 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       type: TRANSACTION_TYPES.DEPOSIT,
+      operation: '',
       subtype: '',
+      category: '',
       amount: '',
       description: '',
     },
   });
 
   const selectedType = useWatch({ control, name: 'type' });
+  const selectedOperation = useWatch({ control, name: 'operation' });
   const selectedSubtype = useWatch({ control, name: 'subtype' });
+  const selectedCategory = useWatch({ control, name: 'category' });
   const subtypeOptions =
     selectedType === TRANSACTION_TYPES.INVESTMENT
       ? INVESTMENT_SUBTYPES
       : selectedType === TRANSACTION_TYPES.TRANSFER
         ? TRANSFER_SUBTYPES
         : [];
+  const operationOptions =
+    selectedType === TRANSACTION_TYPES.TRANSFER
+      ? TRANSFER_OPERATION_OPTIONS
+      : selectedType === TRANSACTION_TYPES.INVESTMENT
+        ? INVESTMENT_OPERATION_OPTIONS
+        : [];
+  const categoryRequired =
+    selectedType === TRANSACTION_TYPES.PAYMENT ||
+    (selectedType === TRANSACTION_TYPES.TRANSFER &&
+      selectedOperation === TRANSFER_OPERATIONS.SENT);
   const dateBounds = getTransactionDateBounds();
 
   useEffect(() => {
@@ -121,7 +139,9 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
         }
         reset({
           type: transaction.type,
+          operation: transaction.operation ?? '',
           subtype: transaction.subtype ?? '',
+          category: transaction.category ?? '',
           amount: formatCurrencyInput(String(transaction.amountCents)),
           description: transaction.description,
         });
@@ -145,7 +165,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     setSubmitError(null);
     try {
       if (!isEditing && !isTransactionDateSelectable(selectedTransactionDate)) {
-        throw new RangeError('A data deve estar entre hoje e os últimos 90 dias.');
+        throw new RangeError('A data deve estar entre hoje e os últimos 12 meses.');
       }
 
       const subtype =
@@ -154,9 +174,13 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
           : values.type === TRANSACTION_TYPES.TRANSFER
             ? TRANSFER_SUBTYPES.find((candidate) => candidate === values.subtype)
             : undefined;
+      const operation = [...Object.values(TRANSFER_OPERATIONS), ...Object.values(INVESTMENT_OPERATIONS)]
+        .find((candidate) => candidate === values.operation);
       const input = {
         type: values.type,
+        ...(operation ? { operation } : {}),
         ...(subtype ? { subtype } : {}),
+        ...(isTransactionCategory(values.category) ? { category: values.category } : {}),
         amountCents: parseTransactionAmount(values.amount),
         description: values.description.trim(),
       };
@@ -182,7 +206,19 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
 
   const selectType = (type: TransactionType) => {
     setValue('type', type, { shouldDirty: true, shouldValidate: true });
+    setValue('operation', '', { shouldDirty: true, shouldValidate: true });
     setValue('subtype', '', { shouldDirty: true, shouldValidate: true });
+    setValue('category', '', { shouldDirty: true, shouldValidate: true });
+  };
+
+  const selectOperation = (operation: TransactionOperation) => {
+    setValue('operation', operation, { shouldDirty: true, shouldValidate: true });
+    if (
+      selectedType === TRANSACTION_TYPES.TRANSFER &&
+      operation === TRANSFER_OPERATIONS.RECEIVED
+    ) {
+      setValue('category', '', { shouldDirty: true, shouldValidate: true });
+    }
   };
 
   if (loadingTransaction) {
@@ -226,7 +262,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Tipo de transação</Text>
             <View style={styles.options}>
-              {TYPE_OPTIONS.map((option) => {
+              {TRANSACTION_TYPE_OPTIONS.map((option) => {
                 const isSelected = selectedType === option.value;
                 return (
                   <Pressable
@@ -278,6 +314,67 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
             </View>
           ) : null}
 
+          {operationOptions.length > 0 ? (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>
+                {selectedType === TRANSACTION_TYPES.TRANSFER ? 'Movimentação' : 'Operação'}
+              </Text>
+              <View style={styles.options}>
+                {operationOptions.map((option) => {
+                  const isSelected = selectedOperation === option.value;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      key={option.value}
+                      onPress={() => selectOperation(option.value)}
+                      style={[styles.option, isSelected && styles.optionSelected]}>
+                      <Text style={[styles.optionText, isSelected && styles.optionTextSelected]}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {errors.operation?.message ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {errors.operation.message}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {categoryRequired ? (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Categoria</Text>
+              <View style={styles.pickerContainer}>
+                <Picker
+                  accessibilityLabel="Categoria da movimentação"
+                  selectedValue={selectedCategory}
+                  onValueChange={(value) =>
+                    setValue('category', String(value), {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }>
+                  <Picker.Item label="Selecione uma categoria" value="" />
+                  {TRANSACTION_CATEGORY_OPTIONS.map((category) => (
+                    <Picker.Item
+                      key={category.value}
+                      label={category.label}
+                      value={category.value}
+                    />
+                  ))}
+                </Picker>
+              </View>
+              {errors.category?.message ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {errors.category.message}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
           {!isEditing ? (
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Data da transação</Text>
@@ -291,7 +388,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
                 </Text>
               </Pressable>
               <Text style={styles.dateHint}>
-                Hoje ou qualquer data dos últimos 90 dias.
+                Hoje ou qualquer data dos últimos 12 meses.
               </Text>
               {datePickerVisible ? (
                 <DateTimePicker
@@ -370,6 +467,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  pickerContainer: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+    minHeight: 48,
+    overflow: 'hidden',
   },
   option: {
     backgroundColor: colors.surface,

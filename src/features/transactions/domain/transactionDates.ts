@@ -1,4 +1,4 @@
-const MAX_LOOKBACK_DAYS = 90;
+export const MAX_TRANSACTION_LOOKBACK_DAYS = 365;
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -7,7 +7,7 @@ function startOfDay(date: Date): Date {
 export function getTransactionDateBounds(referenceDate = new Date()) {
   const maximumDate = startOfDay(referenceDate);
   const minimumDate = new Date(maximumDate);
-  minimumDate.setDate(minimumDate.getDate() - MAX_LOOKBACK_DAYS);
+  minimumDate.setDate(minimumDate.getDate() - MAX_TRANSACTION_LOOKBACK_DAYS);
 
   const maximumDateEnd = new Date(maximumDate);
   maximumDateEnd.setHours(23, 59, 59, 999);
@@ -28,7 +28,7 @@ export function resolveTransactionDateForCreate(
   referenceDate = new Date(),
 ): { kind: 'today' } | { kind: 'past'; date: Date } {
   if (!isTransactionDateSelectable(date, referenceDate)) {
-    throw new RangeError('A data deve estar entre hoje e os últimos 90 dias.');
+    throw new RangeError('A data deve estar entre hoje e os últimos 12 meses.');
   }
 
   const selectedDay = startOfDay(date);

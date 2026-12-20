@@ -15,12 +15,12 @@ describe('financial amount calculations', () => {
     expect(() => amountToCents(Number.MAX_VALUE)).toThrow(RangeError);
   });
 
-  it('calculates balances using explicit income and expense directions', () => {
+  it('calculates balances using explicit inflow and outflow directions', () => {
     expect(
       calculateBalanceCents([
-        { amountCents: 50000, direction: 'income' },
-        { amountCents: 1250, direction: 'expense' },
-        { amountCents: 3000, direction: 'expense' },
+        { amountCents: 50000, direction: 'inflow' },
+        { amountCents: 1250, direction: 'outflow' },
+        { amountCents: 3000, direction: 'outflow' },
       ]),
     ).toBe(45750);
   });

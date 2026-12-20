@@ -10,6 +10,7 @@ import {
   GetTransactionBalance,
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
+import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import type { Transaction } from '@/features/transactions/domain/Transaction';
 import type { TransactionPage } from '@/features/transactions/domain/TransactionQuery';
@@ -28,7 +29,7 @@ const transactions: Transaction[] = [
   {
     id: 'transaction-1',
     type: 'payment',
-    direction: 'expense',
+    direction: 'outflow',
     amountCents: 1200,
     description: 'Conta de telefone',
     transactionDate: new Date(2026, 1, 25),
@@ -78,6 +79,7 @@ describe('RecentTransactionsProvider', () => {
       signOut: jest.fn(async () => {}),
     };
 
+    const listTransactions = new ListTransactions(repository);
     await render(
       <AuthProvider repository={authRepository}>
         <TransactionActionsProvider
@@ -86,7 +88,8 @@ describe('RecentTransactionsProvider', () => {
             deleteTransaction: new DeleteTransaction(repository),
             getTransaction: new GetTransaction(repository),
             getTransactionBalance: new GetTransactionBalance(repository),
-            listTransactions: new ListTransactions(repository),
+            getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
+            listTransactions,
             updateTransaction: new UpdateTransaction(repository),
           }}>
           <RecentTransactionsProvider>

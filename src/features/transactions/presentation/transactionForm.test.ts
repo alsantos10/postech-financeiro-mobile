@@ -4,10 +4,13 @@ import {
   parseTransactionAmount,
   transactionFormSchema,
 } from './transactionForm';
+import { INVESTMENT_OPERATIONS, TRANSACTION_CATEGORIES } from '../domain/Transaction';
 
 const validForm = {
   type: 'investment',
+  operation: INVESTMENT_OPERATIONS.CONTRIBUTION,
   subtype: 'Tesouro Direto',
+  category: '',
   amount: 'R$ 120,50',
   description: 'Aporte mensal',
 };
@@ -20,8 +23,33 @@ describe('transactionForm', () => {
     expect(parseTransactionAmount('R$ 120,50')).toBe(12050);
   });
 
-  it('accepts a valid transaction without category or manual date', () => {
+  it('requires an expense category and investment operation', () => {
     expect(transactionFormSchema.safeParse(validForm).success).toBe(true);
+
+    expect(
+      transactionFormSchema.safeParse({
+        ...validForm,
+        type: 'payment',
+        operation: '',
+        subtype: '',
+        category: TRANSACTION_CATEGORIES.BILLS_SERVICES,
+      }).success,
+    ).toBe(true);
+    expect(
+      transactionFormSchema.safeParse({
+        ...validForm,
+        type: 'payment',
+        operation: '',
+        subtype: '',
+        category: '',
+      }).success,
+    ).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({
+        ...validForm,
+        operation: '',
+      }).success,
+    ).toBe(false);
   });
 
   it('requires a subtype matching the selected transaction type', () => {

@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
 import {
+  INVESTMENT_OPERATIONS,
   INVESTMENT_SUBTYPES,
+  isTransactionCategory,
   TRANSACTION_TYPES,
   TRANSFER_SUBTYPES,
+  TRANSFER_OPERATIONS,
 } from '../domain/Transaction';
 
 const currencyInputPattern = /^R\$\s*(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})$/;
@@ -16,7 +19,9 @@ export const transactionFormSchema = z
       TRANSACTION_TYPES.INVESTMENT,
       TRANSACTION_TYPES.PAYMENT,
     ]),
+    operation: z.string(),
     subtype: z.string(),
+    category: z.string(),
     amount: z.string().refine(
       (value) => parseCurrencyInputToCents(value) !== null,
       'Informe um valor maior que R$ 0,00.',
@@ -45,6 +50,48 @@ export const transactionFormSchema = z
         code: 'custom',
         path: ['subtype'],
         message: 'Este tipo de transação não aceita subtipo.',
+      });
+    }
+
+    const operations =
+      values.type === TRANSACTION_TYPES.TRANSFER
+        ? Object.values(TRANSFER_OPERATIONS)
+        : values.type === TRANSACTION_TYPES.INVESTMENT
+          ? Object.values(INVESTMENT_OPERATIONS)
+          : [];
+
+    if (operations.length > 0 && !operations.some((operation) => operation === values.operation)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['operation'],
+        message:
+          values.type === TRANSACTION_TYPES.TRANSFER
+            ? 'Selecione se a transferência foi enviada ou recebida.'
+            : 'Selecione a operação do investimento.',
+      });
+    } else if (operations.length === 0 && values.operation) {
+      context.addIssue({
+        code: 'custom',
+        path: ['operation'],
+        message: 'Esta transação não aceita operação adicional.',
+      });
+    }
+
+    const categoryRequired =
+      values.type === TRANSACTION_TYPES.PAYMENT ||
+      (values.type === TRANSACTION_TYPES.TRANSFER &&
+        values.operation === TRANSFER_OPERATIONS.SENT);
+    if (categoryRequired && !isTransactionCategory(values.category)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['category'],
+        message: 'Selecione uma categoria.',
+      });
+    } else if (!categoryRequired && values.category) {
+      context.addIssue({
+        code: 'custom',
+        path: ['category'],
+        message: 'Esta transação não aceita categoria de despesa.',
       });
     }
   });
