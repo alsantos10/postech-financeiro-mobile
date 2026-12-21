@@ -1,5 +1,4 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Picker } from '@react-native-picker/picker';
 import { SymbolView } from 'expo-symbols';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -54,6 +53,7 @@ import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsConte
 import { useReceiptActions } from '@/shared/contexts/ReceiptActionsContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
+import { StyledPicker } from '@/shared/components/StyledPicker';
 
 const OPERATION_OPTIONS = {
   [TRANSACTION_TYPES.DEPOSIT]: [],
@@ -385,7 +385,7 @@ export default function TransactionsScreen() {
               <View style={styles.filterField}>
                 <Text style={styles.fieldLabel}>Tipo</Text>
                 <View style={styles.pickerContainer}>
-                  <Picker
+                  <StyledPicker
                     accessibilityLabel="Filtrar por tipo de transação"
                     mode="dropdown"
                     onValueChange={(value) => {
@@ -406,31 +406,31 @@ export default function TransactionsScreen() {
                     }}
                     selectedValue={selectedType ?? ''}>
                     {TRANSACTION_TYPE_FILTER_OPTIONS.map((option) => (
-                      <Picker.Item
+                      <StyledPicker.Item
                         key={option.value || 'all'}
                         label={option.label}
                         value={option.value}
                       />
                     ))}
-                  </Picker>
+                  </StyledPicker>
                 </View>
               </View>
               {subtypeOptions.length > 0 ? (
                 <View style={styles.filterField}>
                   <Text style={styles.fieldLabel}>Tipo de investimento/transferência</Text>
                   <View style={styles.pickerContainer}>
-                    <Picker
+                    <StyledPicker
                       accessibilityLabel="Filtrar por subtipo"
                       mode="dropdown"
                       onValueChange={(value) =>
                         setSelectedSubtype(subtypeOptions.find((subtype) => subtype === value))
                       }
                       selectedValue={selectedSubtype ?? ''}>
-                      <Picker.Item label="Todos os subtipos" value="" />
+                      <StyledPicker.Item label="Todos os subtipos" value="" />
                       {subtypeOptions.map((subtype) => (
-                        <Picker.Item key={subtype} label={subtype} value={subtype} />
+                        <StyledPicker.Item key={subtype} label={subtype} value={subtype} />
                       ))}
-                    </Picker>
+                    </StyledPicker>
                   </View>
                 </View>
               ) : null}
@@ -438,7 +438,7 @@ export default function TransactionsScreen() {
                 <View style={styles.filterField}>
                   <Text style={styles.fieldLabel}>Operação</Text>
                   <View style={styles.pickerContainer}>
-                    <Picker
+                    <StyledPicker
                       accessibilityLabel="Filtrar por operação"
                       mode="dropdown"
                       onValueChange={(value) => {
@@ -451,15 +451,15 @@ export default function TransactionsScreen() {
                         }
                       }}
                       selectedValue={selectedOperation ?? ''}>
-                      <Picker.Item label="Todas as operações" value="" />
+                      <StyledPicker.Item label="Todas as operações" value="" />
                       {operationOptions.map((option) => (
-                        <Picker.Item
+                        <StyledPicker.Item
                           key={option.value}
                           label={option.label}
                           value={option.value}
                         />
                       ))}
-                    </Picker>
+                    </StyledPicker>
                   </View>
                 </View>
               ) : null}
@@ -467,7 +467,7 @@ export default function TransactionsScreen() {
                 <View style={styles.filterField}>
                   <Text style={styles.fieldLabel}>Categoria</Text>
                   <View style={styles.pickerContainer}>
-                    <Picker
+                    <StyledPicker
                       accessibilityLabel="Filtrar por categoria"
                       mode="dropdown"
                       onValueChange={(value) =>
@@ -476,15 +476,15 @@ export default function TransactionsScreen() {
                         )
                       }
                       selectedValue={selectedCategory ?? ''}>
-                      <Picker.Item label="Todas as categorias" value="" />
+                      <StyledPicker.Item label="Todas as categorias" value="" />
                       {TRANSACTION_CATEGORY_OPTIONS.map((option) => (
-                        <Picker.Item
+                        <StyledPicker.Item
                           key={option.value}
                           label={option.label}
                           value={option.value}
                         />
                       ))}
-                    </Picker>
+                    </StyledPicker>
                   </View>
                 </View>
               ) : null}

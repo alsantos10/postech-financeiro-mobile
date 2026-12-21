@@ -73,6 +73,7 @@ export default function AppLayout() {
         }}>
         <Drawer.Screen name="index" options={{ title: 'Início' }} />
         <Drawer.Screen name="transactions" options={{ title: 'Transações' }} />
+        <Drawer.Screen name="investments" options={{ title: 'Investimentos' }} />
         <Drawer.Screen name="statistics" options={{ title: 'Estatísticas' }} />
         <Drawer.Screen name="profile" options={{ title: 'Perfil' }} />
         <Drawer.Screen

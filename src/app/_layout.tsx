@@ -16,6 +16,7 @@ import {
   DeleteReceipt,
   UploadReceipt,
 } from '@/features/transactions/application/ReceiptActions';
+import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { FirebaseReceiptStorage } from '@/features/transactions/infrastructure/FirebaseReceiptStorage';
 import { transactionRepository } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { AuthProvider } from '@/shared/contexts/AuthContext';
@@ -28,6 +29,7 @@ import { storage } from '@/shared/firebase/config';
 const authRepository = new FirebaseAuthRepository();
 const receiptStorage = new FirebaseReceiptStorage(storage);
 const listTransactions = new ListTransactions(transactionRepository);
+const getInvestmentOverview = new GetInvestmentOverview(listTransactions);
 const receiptActions = {
   deleteReceipt: new DeleteReceipt(receiptStorage),
   uploadReceipt: new UploadReceipt(receiptStorage),
@@ -35,6 +37,7 @@ const receiptActions = {
 const transactionActions = {
   createTransaction: new CreateTransaction(transactionRepository),
   deleteTransaction: new DeleteTransaction(transactionRepository),
+  getInvestmentOverview,
   getTransaction: new GetTransaction(transactionRepository),
   getTransactionBalance: new GetTransactionBalance(transactionRepository),
   getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),

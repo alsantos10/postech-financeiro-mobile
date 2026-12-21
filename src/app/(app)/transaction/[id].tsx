@@ -1,17 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Picker } from '@react-native-picker/picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
   Alert,
   Linking,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -55,6 +55,7 @@ import {
   type TransactionFormValues,
 } from '@/features/transactions/presentation/transactionForm';
 import { PrimaryButton } from '@/shared/components/PrimaryButton';
+import { StyledPicker } from '@/shared/components/StyledPicker';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
@@ -64,6 +65,13 @@ import { colors } from '@/shared/theme/colors';
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Não foi possível salvar a transação.';
+}
+
+function formatDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export default function TransactionFormScreen() {
@@ -85,9 +93,8 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
   const { deleteReceipt, uploadReceipt } = useReceiptActions();
   const { createTransaction, getTransaction, updateTransaction } = useTransactionActions();
   const isEditing = id !== 'new';
-  const [selectedTransactionDate, setSelectedTransactionDate] = useState(() =>
-    startOfTransactionDay(new Date()),
-  );
+  const [initialTransactionDate] = useState(() => startOfTransactionDay(new Date()));
+  const [selectedTransactionDate, setSelectedTransactionDate] = useState(initialTransactionDate);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [loadedTransaction, setLoadedTransaction] = useState<{
     key: string;
@@ -183,7 +190,11 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
           path: loadState.transaction.receiptPath,
         }
       : null;
-  const hasUnsavedChanges = isDirty || selectedReceipt !== null || removeExistingReceipt;
+  const hasUnsavedChanges =
+    isDirty ||
+    (!isEditing && selectedTransactionDate.getTime() !== initialTransactionDate.getTime()) ||
+    selectedReceipt !== null ||
+    removeExistingReceipt;
 
   const acceptReceipt = (file: ReceiptFile) => {
     try {
@@ -284,7 +295,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     }
   };
 
-  const requestCancelEditing = () => {
+  const requestCancel = () => {
     if (hasUnsavedChanges) {
       setCancelConfirmationVisible(true);
       return;
@@ -426,21 +437,19 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
         <View style={styles.card}>
           <View style={styles.formHeader}>
             <Text style={styles.title}>{isEditing ? 'Editar transação' : 'Nova transação'}</Text>
-            {isEditing ? (
-              <Pressable
-                accessibilityHint="Se houver alterações, você poderá descartá-las ou continuar editando."
-                accessibilityLabel="Cancelar edição"
-                accessibilityRole="button"
-                disabled={isSubmitting || isPickingReceipt}
-                onPress={requestCancelEditing}
-                style={styles.closeButton}>
-                <SymbolView
-                  name={{ ios: 'xmark', android: 'close', web: 'close' }}
-                  size={20}
-                  tintColor={colors.text}
-                />
-              </Pressable>
-            ) : null}
+            <Pressable
+              accessibilityHint="Se houver alterações, você poderá descartá-las ou continuar editando."
+              accessibilityLabel={isEditing ? 'Cancelar edição' : 'Cancelar inclusão'}
+              accessibilityRole="button"
+              disabled={isSubmitting || isPickingReceipt}
+              onPress={requestCancel}
+              style={styles.closeButton}>
+              <SymbolView
+                name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                size={20}
+                tintColor={colors.text}
+              />
+            </Pressable>
           </View>
 
           <TransactionFormField
@@ -541,7 +550,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Categoria</Text>
               <View style={styles.pickerContainer}>
-                <Picker
+                <StyledPicker
                   accessibilityLabel="Categoria da movimentação"
                   selectedValue={selectedCategory}
                   onValueChange={(value) =>
@@ -550,15 +559,15 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
                       shouldValidate: true,
                     })
                   }>
-                  <Picker.Item label="Selecione uma categoria" value="" />
+                  <StyledPicker.Item label="Selecione uma categoria" value="" />
                   {TRANSACTION_CATEGORY_OPTIONS.map((category) => (
-                    <Picker.Item
+                    <StyledPicker.Item
                       key={category.value}
                       label={category.label}
                       value={category.value}
                     />
                   ))}
-                </Picker>
+                </StyledPicker>
               </View>
               {errors.category?.message ? (
                 <Text accessibilityRole="alert" style={styles.error}>
@@ -571,33 +580,66 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
           {!isEditing ? (
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Data da transação</Text>
-              <Pressable
-                accessibilityLabel="Selecionar data da transação"
-                accessibilityRole="button"
-                onPress={() => setDatePickerVisible(true)}
-                style={styles.dateButton}>
-                <Text style={styles.dateText}>
-                  {formatTransactionDate(selectedTransactionDate)}
-                </Text>
-              </Pressable>
+              {Platform.OS === 'web' ? (
+                createElement('input', {
+                  'aria-label': 'Data da transação',
+                  max: formatDateInputValue(dateBounds.maximumDate),
+                  min: formatDateInputValue(dateBounds.minimumDate),
+                  onChange: (event) => {
+                    const [year, month, day] = event.currentTarget.value.split('-').map(Number);
+                    if (!year || !month || !day) return;
+                    const date = new Date(year, month - 1, day);
+                    if (Number.isNaN(date.getTime())) return;
+                    setSelectedTransactionDate(startOfTransactionDay(date));
+                  },
+                  style: {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    borderStyle: 'solid',
+                    borderWidth: 1,
+                    boxSizing: 'border-box',
+                    color: colors.text,
+                    fontFamily: 'inherit',
+                    fontSize: 14,
+                    minHeight: 48,
+                    padding: '0 12px',
+                    width: '100%',
+                  },
+                  type: 'date',
+                  value: formatDateInputValue(selectedTransactionDate),
+                })
+              ) : (
+                <>
+                  <Pressable
+                    accessibilityLabel="Selecionar data da transação"
+                    accessibilityRole="button"
+                    onPress={() => setDatePickerVisible(true)}
+                    style={styles.dateButton}>
+                    <Text style={styles.dateText}>
+                      {formatTransactionDate(selectedTransactionDate)}
+                    </Text>
+                  </Pressable>
+                  {datePickerVisible ? (
+                    <DateTimePicker
+                      display="calendar"
+                      maximumDate={dateBounds.maximumDate}
+                      minimumDate={dateBounds.minimumDate}
+                      mode="date"
+                      onChange={(event, date) => {
+                        setDatePickerVisible(false);
+                        if (event.type === 'set' && date) {
+                          setSelectedTransactionDate(startOfTransactionDay(date));
+                        }
+                      }}
+                      value={selectedTransactionDate}
+                    />
+                  ) : null}
+                </>
+              )}
               <Text style={styles.dateHint}>
                 Hoje ou qualquer data dos últimos 12 meses.
               </Text>
-              {datePickerVisible ? (
-                <DateTimePicker
-                  display="calendar"
-                  maximumDate={dateBounds.maximumDate}
-                  minimumDate={dateBounds.minimumDate}
-                  mode="date"
-                  onChange={(event, date) => {
-                    setDatePickerVisible(false);
-                    if (event.type === 'set' && date) {
-                      setSelectedTransactionDate(startOfTransactionDay(date));
-                    }
-                  }}
-                  value={selectedTransactionDate}
-                />
-              ) : null}
             </View>
           ) : null}
 
@@ -773,7 +815,9 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
         visible={cancelConfirmationVisible}>
         <View style={styles.cancelConfirmationOverlay}>
           <View style={styles.cancelConfirmationDialog}>
-            <Text style={styles.cancelConfirmationTitle}>Descartar alterações?</Text>
+            <Text style={styles.cancelConfirmationTitle}>
+              {isEditing ? 'Descartar alterações?' : 'Descartar transação?'}
+            </Text>
             <Text style={styles.cancelConfirmationMessage}>
               As alterações não salvas serão perdidas.
             </Text>
@@ -788,7 +832,9 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
                 accessibilityRole="button"
                 onPress={cancelEditing}
                 style={styles.cancelConfirmationButton}>
-                <Text style={styles.cancelConfirmationDiscardText}>Descartar alterações</Text>
+                <Text style={styles.cancelConfirmationDiscardText}>
+                  {isEditing ? 'Descartar alterações' : 'Descartar transação'}
+                </Text>
               </Pressable>
             </View>
           </View>

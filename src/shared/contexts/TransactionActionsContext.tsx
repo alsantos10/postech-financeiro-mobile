@@ -7,6 +7,7 @@ import {
   GetTransactionBalance,
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
+import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 
@@ -15,6 +16,7 @@ export interface TransactionActions {
   deleteTransaction: DeleteTransaction;
   getTransaction: GetTransaction;
   getTransactionBalance: GetTransactionBalance;
+  getInvestmentOverview: GetInvestmentOverview;
   getTransactionAnalytics: GetTransactionAnalytics;
   listTransactions: ListTransactions;
   updateTransaction: UpdateTransaction;

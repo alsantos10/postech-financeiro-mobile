@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { AuthUser } from '@/features/auth/domain/AuthUser';
 import {
@@ -9,6 +9,7 @@ import {
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
+import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import type { TransactionPage } from '@/features/transactions/domain/TransactionQuery';
 import type {
@@ -24,7 +25,26 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('@react-native-picker/picker', () => ({
-  Picker: () => null,
+  Picker: Object.assign(
+    ({ accessibilityLabel, onValueChange }: {
+      accessibilityLabel: string;
+      onValueChange: (value: string, index: number) => void;
+    }) => {
+      const { Pressable, Text } =
+        jest.requireActual<typeof import('react-native')>('react-native');
+      return (
+        <Pressable
+          accessibilityLabel={accessibilityLabel}
+          accessibilityRole="button"
+          onPress={() =>
+            onValueChange(accessibilityLabel === 'Selecionar gráfico' ? 'categories' : 'food', 0)
+          }>
+          <Text>{accessibilityLabel}</Text>
+        </Pressable>
+      );
+    },
+    { Item: () => null },
+  ),
 }));
 
 jest.mock('react-native-svg', () => ({
@@ -89,6 +109,7 @@ describe('StatisticsScreen', () => {
     jest.mocked(useTransactionActions).mockReturnValue({
       createTransaction: new CreateTransaction(repository),
       deleteTransaction: new DeleteTransaction(repository),
+      getInvestmentOverview: new GetInvestmentOverview(listTransactions),
       getTransaction: new GetTransaction(repository),
       getTransactionBalance: new GetTransactionBalance(repository),
       getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
@@ -102,8 +123,13 @@ describe('StatisticsScreen', () => {
 
     expect(await screen.findByText('Transferências por meio')).toBeTruthy();
     expect(screen.getAllByText('PIX').length).toBeGreaterThan(0);
-    expect(screen.getByText('Extrato pertinente')).toBeTruthy();
+    expect(screen.getByText('Extrato de transferências')).toBeTruthy();
     expect(screen.getByText('Pix recebido')).toBeTruthy();
     expect(screen.getByText('+R$ 50,00')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Selecionar gráfico' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Selecionar categoria do extrato' }));
+
+    expect(screen.getByText('Extrato da categoria: Alimentação')).toBeTruthy();
   });
 });

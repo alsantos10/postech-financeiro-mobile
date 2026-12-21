@@ -14,6 +14,7 @@ import {
   type ReceiptStorage,
 } from '@/features/transactions/application/ReceiptActions';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
+import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import type { TransactionPage } from '@/features/transactions/domain/TransactionQuery';
 import type {
@@ -123,6 +124,7 @@ describe('TransactionsScreen', () => {
     jest.mocked(useTransactionActions).mockReturnValue({
       createTransaction: new CreateTransaction(repository),
       deleteTransaction: new DeleteTransaction(repository),
+      getInvestmentOverview: new GetInvestmentOverview(listTransactions),
       getTransaction: new GetTransaction(repository),
       getTransactionBalance: new GetTransactionBalance(repository),
       getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),

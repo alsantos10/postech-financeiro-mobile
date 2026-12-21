@@ -1,4 +1,3 @@
-import { Picker } from '@react-native-picker/picker';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -44,6 +43,7 @@ import {
   TRANSACTION_CATEGORY_OPTIONS,
   TRANSACTION_OPERATION_LABELS,
 } from '@/features/transactions/presentation/transactionLabels';
+import { StyledPicker } from '@/shared/components/StyledPicker';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
@@ -243,6 +243,20 @@ function getLegend(view: AnalyticsView): Omit<AnalyticsChartSeries, 'amountCents
 
 function getViewTitle(view: AnalyticsView): string {
   return VIEW_OPTIONS.find((option) => option.value === view)?.label ?? '';
+}
+
+function getStatementTitle(
+  view: AnalyticsView,
+  selectedCategory: TransactionCategory | null,
+): string {
+  if (view === 'transfers') return 'Extrato de transferências';
+  if (view === 'investments') return 'Extrato de investimentos';
+  if (view === 'categories') {
+    return selectedCategory
+      ? `Extrato da categoria: ${TRANSACTION_CATEGORY_LABELS[selectedCategory]}`
+      : 'Extrato por categoria';
+  }
+  return 'Extrato de entradas e saídas mensais';
 }
 
 function getTransactionDetails(transaction: Transaction): string {
@@ -484,32 +498,32 @@ export default function StatisticsScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Visão</Text>
           <View style={styles.pickerContainer}>
-            <Picker
+            <StyledPicker
               accessibilityLabel="Selecionar gráfico"
               onValueChange={(value: string) => {
                 if (isAnalyticsView(value)) setView(value);
               }}
               selectedValue={view}>
               {VIEW_OPTIONS.map((option) => (
-                <Picker.Item key={option.value} label={option.label} value={option.value} />
+                <StyledPicker.Item key={option.value} label={option.label} value={option.value} />
               ))}
-            </Picker>
+            </StyledPicker>
           </View>
           {view === 'categories' ? (
             <View style={styles.categorySelector}>
               <Text style={styles.fieldLabel}>Categoria do extrato</Text>
               <View style={styles.pickerContainer}>
-                <Picker
+                <StyledPicker
                   accessibilityLabel="Selecionar categoria do extrato"
                   onValueChange={(value: string) => {
                     setSelectedCategory(isTransactionCategory(value) ? value : null);
                   }}
                   selectedValue={selectedCategory ?? ''}>
-                  <Picker.Item label="Selecione uma categoria" value="" />
+                  <StyledPicker.Item label="Selecione uma categoria" value="" />
                   {TRANSACTION_CATEGORY_OPTIONS.map((option) => (
-                    <Picker.Item key={option.value} label={option.label} value={option.value} />
+                    <StyledPicker.Item key={option.value} label={option.label} value={option.value} />
                   ))}
-                </Picker>
+                </StyledPicker>
               </View>
             </View>
           ) : null}
@@ -555,7 +569,7 @@ export default function StatisticsScreen() {
         </View>
 
         <View style={styles.statementSection}>
-          <Text style={styles.sectionTitle}>Extrato pertinente</Text>
+          <Text style={styles.sectionTitle}>{getStatementTitle(view, selectedCategory)}</Text>
           {view === 'categories' && !selectedCategory ? (
             <Text style={styles.empty}>Selecione uma categoria para consultar o extrato.</Text>
           ) : statementLoading ? (

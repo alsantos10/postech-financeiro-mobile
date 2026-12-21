@@ -11,6 +11,7 @@ import {
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
+import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import {
   DeleteReceipt,
@@ -102,6 +103,7 @@ describe('TransactionFormScreen receipt attachment', () => {
     jest.mocked(useTransactionActions).mockReturnValue({
       createTransaction: new CreateTransaction(repository),
       deleteTransaction: new DeleteTransaction(repository),
+      getInvestmentOverview: new GetInvestmentOverview(listTransactions),
       getTransaction: new GetTransaction(repository),
       getTransactionBalance: new GetTransactionBalance(repository),
       getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
