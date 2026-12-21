@@ -16,6 +16,7 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 - Criação, edição e exclusão de movimentações com direção derivada da operação, categorias fixas e valores em centavos; as datas aceitas abrangem hoje e os últimos 12 meses.
 - Recibos opcionais no formulário de transação: câmera, galeria ou PDF, limitados a 10 MB; recibos existentes podem ser abertos, substituídos ou removidos.
 - Área Estatísticas com gráficos de transferências por meio, investimentos por modalidade/operação, saídas por categoria e evolução mensal de entradas e saídas. Cada visão oferece períodos de 1, 3, 6 ou 12 meses e extrato paginado pertinente. Depósitos podem ser isolados pelo filtro de tipo em Transações; não há gráfico exclusivo para eles, e o gráfico mensal agrega todas as entradas.
+- Perfil para consulta do nome e e-mail da conta autenticada.
 - Saldo e transações recentes são atualizados após alterações.
 
 ## Arquitetura e estado
@@ -29,7 +30,7 @@ As features seguem camadas de domínio, aplicação, infraestrutura e apresenta�
 - `src/app/`: rotas Expo Router.
 - `src/app-tests/`: testes de apresentação fora da árvore de rotas do Expo Router.
 
-A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Busca textual no extrato e a migração de investimentos, cartões, perfil e configurações permanecem pendentes.
+A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Busca textual no extrato e a migração de investimentos, cartões e configurações permanecem pendentes.
 
 ## Configuração do Firebase
 

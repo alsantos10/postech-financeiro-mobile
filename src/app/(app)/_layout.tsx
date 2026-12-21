@@ -74,6 +74,7 @@ export default function AppLayout() {
         <Drawer.Screen name="index" options={{ title: 'Início' }} />
         <Drawer.Screen name="transactions" options={{ title: 'Transações' }} />
         <Drawer.Screen name="statistics" options={{ title: 'Estatísticas' }} />
+        <Drawer.Screen name="profile" options={{ title: 'Perfil' }} />
         <Drawer.Screen
           name="transaction/[id]"
           options={{ title: 'Transação', drawerItemStyle: { display: 'none' } }}
