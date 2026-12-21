@@ -117,4 +117,43 @@ describe('CachedTransactionRepository', () => {
 
     expect(repository.list).toHaveBeenCalledTimes(2);
   });
+
+  it('does not repopulate invalidated cache from an older in-flight request', async () => {
+    let resolveOld!: (value: number) => void;
+    const repository = createRepository();
+    repository.getBalanceCents
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockResolvedValueOnce(200);
+    const cache = new InMemoryTransactionDataCache();
+    const cachedRepository = new CachedTransactionRepository(repository, cache);
+
+    const oldRequest = cachedRepository.getBalanceCents('user-1');
+    cache.invalidateUser('user-1');
+    await expect(cachedRepository.getBalanceCents('user-1')).resolves.toBe(200);
+    resolveOld(100);
+    await expect(oldRequest).resolves.toBe(100);
+
+    await expect(cachedRepository.getBalanceCents('user-1')).resolves.toBe(200);
+    expect(repository.getBalanceCents).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache a list request that completes after the user cache is cleared', async () => {
+    let resolveOld!: (page: TransactionPage) => void;
+    const newPage: TransactionPage = { items: [], nextCursor: null };
+    const repository = createRepository();
+    repository.list
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockResolvedValueOnce(newPage);
+    const cache = new InMemoryTransactionDataCache();
+    const cachedRepository = new CachedTransactionRepository(repository, cache);
+    const query: ListTransactionsQuery = { userId: 'user-1', filters: {}, pageSize: 5 };
+
+    const oldRequest = cachedRepository.list(query);
+    cache.clearUser('user-1');
+    resolveOld(emptyPage);
+    await oldRequest;
+
+    await expect(cachedRepository.list(query)).resolves.toBe(newPage);
+    expect(repository.list).toHaveBeenCalledTimes(2);
+  });
 });

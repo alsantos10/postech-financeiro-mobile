@@ -19,18 +19,21 @@ import {
 } from '@/features/transactions/application/ReceiptActions';
 import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { FirebaseReceiptStorage } from '@/features/transactions/infrastructure/FirebaseReceiptStorage';
+import { FirebaseRecentTransactionChanges } from '@/features/transactions/infrastructure/FirebaseRecentTransactionChanges';
 import {
   transactionDataCache,
   transactionRepository,
 } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { AuthProvider } from '@/shared/contexts/AuthContext';
 import { RecentTransactionsProvider } from '@/shared/contexts/RecentTransactionsContext';
+import { RecentTransactionChangesProvider } from '@/shared/contexts/RecentTransactionChangesContext';
 import { ReceiptActionsProvider } from '@/shared/contexts/ReceiptActionsContext';
 import { TransactionActionsProvider } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
-import { storage } from '@/shared/firebase/config';
+import { firestore, storage } from '@/shared/firebase/config';
 
 const authRepository = new FirebaseAuthRepository();
+const recentTransactionChanges = new FirebaseRecentTransactionChanges(firestore);
 const receiptStorage = new FirebaseReceiptStorage(storage);
 const listTransactions = new ListTransactions(transactionRepository);
 const getInvestmentOverview = new GetInvestmentOverview(listTransactions);
@@ -56,16 +59,18 @@ export default function RootLayout() {
       <AuthProvider repository={authRepository}>
         <ReceiptActionsProvider actions={receiptActions}>
           <TransactionActionsProvider actions={transactionActions}>
-            <RecentTransactionsProvider>
-              <ThemeProvider
-                value={{
-                  ...DefaultTheme,
-                  colors: { ...DefaultTheme.colors, background: colors.background },
-                }}>
-                <StatusBar style="dark" />
-                <Stack screenOptions={{ headerShown: false }} />
-              </ThemeProvider>
-            </RecentTransactionsProvider>
+            <RecentTransactionChangesProvider changes={recentTransactionChanges}>
+              <RecentTransactionsProvider>
+                <ThemeProvider
+                  value={{
+                    ...DefaultTheme,
+                    colors: { ...DefaultTheme.colors, background: colors.background },
+                  }}>
+                  <StatusBar style="dark" />
+                  <Stack screenOptions={{ headerShown: false }} />
+                </ThemeProvider>
+              </RecentTransactionsProvider>
+            </RecentTransactionChangesProvider>
           </TransactionActionsProvider>
         </ReceiptActionsProvider>
       </AuthProvider>

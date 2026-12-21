@@ -18,6 +18,7 @@ const DEFAULT_MAX_ENTRIES = 100;
 export class InMemoryTransactionDataCache implements TransactionDataCache {
   private readonly entries = new Map<string, StoredTransactionCacheEntry>();
   private readonly lastUpdatedAt = new Map<string, Map<TransactionCacheArea, Date>>();
+  private generation = 0;
 
   constructor(
     private readonly ttlMs = DEFAULT_TTL_MS,
@@ -71,7 +72,12 @@ export class InMemoryTransactionDataCache implements TransactionDataCache {
     }
   }
 
+  getGeneration(): number {
+    return this.generation;
+  }
+
   invalidateUser(userId: string): void {
+    this.generation += 1;
     for (const [key, entry] of this.entries) {
       if (entry.userId === userId) this.entries.delete(key);
     }

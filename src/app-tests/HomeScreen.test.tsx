@@ -15,6 +15,10 @@ jest.mock('expo-symbols', () => ({
   SymbolView: () => null,
 }));
 
+jest.mock('@/shared/components/RecentTransactionsSync', () => ({
+  RecentTransactionsSync: () => null,
+}));
+
 jest.mock('@/shared/contexts/AuthContext', () => ({
   useAuth: jest.fn(),
 }));
@@ -111,6 +115,7 @@ describe('HomeScreen', () => {
       expect(refreshBalance).toHaveBeenCalledTimes(1);
       expect(refreshRecentTransactions).toHaveBeenCalledTimes(1);
     });
+    expect(refreshRecentTransactions).toHaveBeenCalledWith({ invalidateCache: false });
 
     jest.clearAllMocks();
     await fireEvent.press(

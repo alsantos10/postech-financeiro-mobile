@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import type { Transaction } from '@/features/transactions/domain/Transaction';
+import { RECENT_TRANSACTION_PAGE_SIZE } from '@/features/transactions/domain/TransactionQuery';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 
@@ -22,7 +23,7 @@ interface RecentTransactionsState {
 }
 
 interface RecentTransactionsContextValue extends RecentTransactionsState {
-  refreshRecentTransactions: () => Promise<void>;
+  refreshRecentTransactions: (options?: { invalidateCache?: boolean }) => Promise<void>;
 }
 
 const EMPTY_STATE: RecentTransactionsState = {
@@ -33,7 +34,6 @@ const EMPTY_STATE: RecentTransactionsState = {
   error: null,
 };
 
-const PAGE_SIZE = 5;
 const RecentTransactionsContext = createContext<RecentTransactionsContextValue | null>(null);
 
 export function RecentTransactionsProvider({ children }: { children: ReactNode }) {
@@ -48,7 +48,7 @@ export function RecentTransactionsProvider({ children }: { children: ReactNode }
   const loadTransactions = useCallback(
     async (userId: string, currentRequestId: number) => {
       try {
-        const page = await listTransactions.execute({ userId, pageSize: PAGE_SIZE });
+        const page = await listTransactions.execute({ userId, pageSize: RECENT_TRANSACTION_PAGE_SIZE });
         if (requestId.current === currentRequestId) {
           setState({
             userId,
@@ -76,7 +76,7 @@ export function RecentTransactionsProvider({ children }: { children: ReactNode }
     [listTransactions, transactionCache],
   );
 
-  const refreshRecentTransactions = useCallback(async () => {
+  const refreshRecentTransactions = useCallback(async (options?: { invalidateCache?: boolean }) => {
     const userId = user?.uid;
     const currentRequestId = ++requestId.current;
 
@@ -85,7 +85,7 @@ export function RecentTransactionsProvider({ children }: { children: ReactNode }
       return;
     }
 
-    transactionCache.refresh(userId);
+    if (options?.invalidateCache !== false) transactionCache.refresh(userId);
     setState((current) =>
       current.userId === userId
         ? { ...current, isLoading: true, error: null }

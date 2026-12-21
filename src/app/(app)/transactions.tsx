@@ -329,7 +329,7 @@ export default function TransactionsScreen() {
           );
         }
       }
-      void Promise.all([refreshBalance(), refreshRecentTransactions()]);
+      void Promise.all([refreshBalance(), refreshRecentTransactions({ invalidateCache: false })]);
       setRefreshVersion((version) => version + 1);
       setTransactionPendingDelete(null);
     } catch (deleteError) {

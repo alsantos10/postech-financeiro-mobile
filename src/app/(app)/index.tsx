@@ -21,6 +21,7 @@ import {
   TRANSACTION_OPERATION_LABELS,
   TRANSACTION_TYPE_LABELS,
 } from '@/features/transactions/presentation/transactionLabels';
+import { RecentTransactionsSync } from '@/shared/components/RecentTransactionsSync';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
@@ -84,7 +85,7 @@ export default function HomeScreen() {
     if (isHomeDataBusy) return;
     setIsRefreshing(true);
     try {
-      await Promise.all([refreshBalance(), refreshRecentTransactions()]);
+      await Promise.all([refreshBalance(), refreshRecentTransactions({ invalidateCache: false })]);
     } finally {
       setIsRefreshing(false);
     }
@@ -93,6 +94,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
+        <RecentTransactionsSync />
         <View style={styles.balanceCard}>
           <View style={styles.balanceHeader}>
             <Text style={styles.greeting}>Olá{firstName ? `, ${firstName}` : ''}!</Text>

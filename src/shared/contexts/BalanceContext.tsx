@@ -21,7 +21,7 @@ interface BalanceState {
 }
 
 interface BalanceContextValue extends BalanceState {
-  refreshBalance: () => Promise<void>;
+  refreshBalance: (options?: { invalidateCache?: boolean }) => Promise<void>;
 }
 
 const EMPTY_BALANCE: BalanceState = {
@@ -71,7 +71,7 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
     [getTransactionBalance, transactionCache],
   );
 
-  const refreshBalance = useCallback(async () => {
+  const refreshBalance = useCallback(async (options?: { invalidateCache?: boolean }) => {
     const userId = user?.uid;
     const currentRequestId = ++balanceRequestId.current;
 
@@ -80,7 +80,7 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    transactionCache.refresh(userId);
+    if (options?.invalidateCache !== false) transactionCache.refresh(userId);
     setBalanceState((current) =>
       current.userId === userId
         ? { ...current, isLoading: true, error: null }

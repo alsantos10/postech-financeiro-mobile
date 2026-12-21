@@ -26,3 +26,4 @@ export interface TransactionPage {
 }
 
 export const DEFAULT_TRANSACTION_PAGE_SIZE = 20;
+export const RECENT_TRANSACTION_PAGE_SIZE = 5;

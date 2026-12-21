@@ -383,7 +383,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
         }
       }
 
-      void Promise.all([refreshBalance(), refreshRecentTransactions()]);
+      void Promise.all([refreshBalance(), refreshRecentTransactions({ invalidateCache: false })]);
       router.replace({
         pathname: '/(app)/transactions',
         params: { refresh: formKey },

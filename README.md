@@ -33,6 +33,8 @@ As features seguem camadas de domínio, aplicação, infraestrutura e apresenta�
 
 A camada de repositório de transações usa cache em memória por usuário, com validade de 30 segundos. Leituras com falha não são cacheadas; alterações bem-sucedidas invalidam os dados e logout limpa o cache daquele usuário. Na Home, os controles de atualização junto ao saldo e às transações recentes chamam a mesma rotina, que atualiza ambos os conjuntos ignorando o cache. Home, extrato, Estatísticas e Investimentos exibem o horário da última atualização; o cache não oferece persistência offline. As demais etapas de reatividade, performance e segurança da Fase 4 ainda estão em andamento. Cartões e Configurações ficam fora do escopo desta entrega e podem ser reavaliados depois: no web, Cartões exibe exemplos sem ações integradas, e Configurações contém apenas texto informativo.
 
+Enquanto a Home está em foco e o app está em primeiro plano, uma assinatura Firestore observa apenas as cinco transações mais recentes do usuário. Mudanças confirmadas nessa seleção, inclusive por outro dispositivo, invalidam o cache e recarregam as recentes e o saldo agregado. A assinatura é encerrada ao sair da Home, colocar o app em segundo plano ou trocar de usuário; falhas de sincronização são informadas na Home. Ao retornar, os dados são consultados novamente. Alterações externas em transações mais antigas podem não ser detectadas: use a atualização manual para conferir o saldo e as demais telas. A assinatura limitada e as consultas de saldo e lista geram leituras Firestore; seu custo e desempenho ainda precisam ser medidos.
+
 ## Configuração do Firebase
 
 1. Copie `.env.example` para `.env.local`.
@@ -121,4 +123,4 @@ Portas locais: Auth `9099`, Firestore `8080` e Storage `9199`. O `.firebaserc` e
 
 As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros por tipo, subtipo, operação, categoria e período. Os gráficos percorrem todas as páginas do período antes de agregar os dados; os extratos de cada visão mantêm paginação por cursor.
 
-O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. Listeners em tempo real, pré-carregamento, medições de performance e a validação completa de segurança da Fase 4 permanecem pendentes.
+O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. A assinatura em tempo real limita-se às transações recentes na Home; alterações externas em registros antigos podem exigir atualização manual. Pré-carregamento, medições de performance e a validação completa de segurança da Fase 4 permanecem pendentes.

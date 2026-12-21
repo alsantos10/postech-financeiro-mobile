@@ -36,8 +36,11 @@ export class CachedTransactionRepository implements TransactionRepository {
     const cached = this.cache.get<number>(key);
     if (cached) return cached.value;
 
+    const generation = this.cache.getGeneration();
     const balanceCents = await this.repository.getBalanceCents(userId);
-    this.cache.set(key, userId, 'balance', balanceCents);
+    if (generation === this.cache.getGeneration()) {
+      this.cache.set(key, userId, 'balance', balanceCents);
+    }
     return balanceCents;
   }
 
@@ -46,8 +49,11 @@ export class CachedTransactionRepository implements TransactionRepository {
     const cached = this.cache.get<TransactionPage>(key);
     if (cached) return cached.value;
 
+    const generation = this.cache.getGeneration();
     const page = await this.repository.list(query);
-    this.cache.set(key, query.userId, 'transactions', page);
+    if (generation === this.cache.getGeneration()) {
+      this.cache.set(key, query.userId, 'transactions', page);
+    }
     return page;
   }
 
@@ -56,8 +62,11 @@ export class CachedTransactionRepository implements TransactionRepository {
     const cached = this.cache.get<Transaction | null>(key);
     if (cached) return cached.value;
 
+    const generation = this.cache.getGeneration();
     const transaction = await this.repository.getById(userId, transactionId);
-    this.cache.set(key, userId, 'transactions', transaction);
+    if (generation === this.cache.getGeneration()) {
+      this.cache.set(key, userId, 'transactions', transaction);
+    }
     return transaction;
   }
 
