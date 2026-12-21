@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SymbolView } from 'expo-symbols';
 import {
   ActivityIndicator,
   Pressable,
@@ -52,13 +53,22 @@ function sumOperation(
 
 export default function InvestmentsScreen() {
   const { user } = useAuth();
-  const { getInvestmentOverview } = useTransactionActions();
+  const { getInvestmentOverview, transactionCache } = useTransactionActions();
   const [overviewState, setOverviewState] = useState<OverviewState>(EMPTY_OVERVIEW_STATE);
   const [retryCount, setRetryCount] = useState(0);
   const queryKey = JSON.stringify([user?.uid, retryCount]);
   const currentOverview =
     overviewState.queryKey === queryKey ? overviewState : EMPTY_OVERVIEW_STATE;
   const loading = Boolean(user?.uid) && overviewState.queryKey !== queryKey;
+  const lastUpdatedAt = user?.uid
+    ? transactionCache.getLastUpdatedAt(user.uid, 'transactions')
+    : null;
+
+  const refreshOverview = () => {
+    if (!user?.uid || loading) return;
+    transactionCache.refresh(user.uid);
+    setRetryCount((current) => current + 1);
+  };
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -100,7 +110,40 @@ export default function InvestmentsScreen() {
   return (
     <SafeAreaView edges={['bottom']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Investimentos</Text>
+          <Pressable
+            accessibilityLabel={loading ? 'Atualizando investimentos' : 'Atualizar investimentos'}
+            accessibilityRole="button"
+            accessibilityState={{ busy: loading, disabled: loading }}
+            disabled={loading}
+            onPress={refreshOverview}
+            style={styles.refreshButton}>
+            {loading ? (
+              <ActivityIndicator
+                accessibilityLabel="Atualizando investimentos"
+                color={colors.primary}
+                size="small"
+              />
+            ) : (
+              <SymbolView
+                name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+                size={20}
+                tintColor={colors.primary}
+              />
+            )}
+          </Pressable>
+        </View>
         <Text style={styles.subtitle}>Resumo das movimentações de investimento registradas.</Text>
+        {lastUpdatedAt ? (
+          <Text style={styles.lastUpdated}>
+            Atualizado às{' '}
+            {lastUpdatedAt.toLocaleTimeString('pt-BR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </Text>
+        ) : null}
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Volume movimentado</Text>
@@ -118,7 +161,7 @@ export default function InvestmentsScreen() {
               </Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setRetryCount((current) => current + 1)}
+                onPress={refreshOverview}
                 style={styles.retryButton}>
                 <Text style={styles.retryText}>Tentar novamente</Text>
               </Pressable>
@@ -207,6 +250,26 @@ const styles = StyleSheet.create({
   subtitle: {
     color: colors.textSecondary,
     fontSize: 14,
+  },
+  titleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  title: {
+    color: colors.primary,
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  refreshButton: {
+    alignItems: 'center',
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  lastUpdated: {
+    color: colors.textSecondary,
+    fontSize: 12,
   },
   card: {
     backgroundColor: colors.surface,

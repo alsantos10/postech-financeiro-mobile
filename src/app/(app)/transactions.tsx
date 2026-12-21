@@ -84,6 +84,7 @@ interface TransactionListState {
   queryKey: string;
   items: Transaction[];
   cursor: TransactionCursor | null;
+  lastUpdatedAt: Date | null;
   loadingMore: boolean;
   error: string | null;
 }
@@ -92,6 +93,7 @@ const EMPTY_LIST_STATE: TransactionListState = {
   queryKey: '',
   items: [],
   cursor: null,
+  lastUpdatedAt: null,
   loadingMore: false,
   error: null,
 };
@@ -101,7 +103,7 @@ export default function TransactionsScreen() {
   const { refreshBalance } = useBalance();
   const { refreshRecentTransactions } = useRecentTransactions();
   const { deleteReceipt } = useReceiptActions();
-  const { deleteTransaction, listTransactions } = useTransactionActions();
+  const { deleteTransaction, listTransactions, transactionCache } = useTransactionActions();
   const { refresh } = useLocalSearchParams<{ refresh?: string }>();
   const [defaultDateRange] = useState(() => {
     const { minimumDate, maximumDate } = getTransactionDateBounds();
@@ -125,6 +127,7 @@ export default function TransactionsScreen() {
   const [listState, setListState] = useState(EMPTY_LIST_STATE);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [transactionPendingDelete, setTransactionPendingDelete] = useState<Transaction | null>(
     null,
   );
@@ -190,9 +193,11 @@ export default function TransactionsScreen() {
           queryKey: requestKey,
           items: page.items,
           cursor: page.nextCursor,
+          lastUpdatedAt: transactionCache.getLastUpdatedAt(user.uid, 'transactions'),
           loadingMore: false,
           error: null,
         });
+        setIsRefreshing(false);
       })
       .catch((loadError: unknown) => {
         if (active) {
@@ -200,16 +205,18 @@ export default function TransactionsScreen() {
             queryKey: requestKey,
             items: [],
             cursor: null,
+            lastUpdatedAt: transactionCache.getLastUpdatedAt(user.uid, 'transactions'),
             loadingMore: false,
             error: toErrorMessage(loadError),
           });
+          setIsRefreshing(false);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [filters, listTransactions, requestKey, user?.uid]);
+  }, [filters, listTransactions, requestKey, transactionCache, user?.uid]);
 
   const applyFilters = () => {
     try {
@@ -276,6 +283,7 @@ export default function TransactionsScreen() {
               ...currentState,
               items: [...currentState.items, ...page.items],
               cursor: page.nextCursor,
+              lastUpdatedAt: transactionCache.getLastUpdatedAt(user.uid, 'transactions'),
               loadingMore: false,
             }
           : currentState,
@@ -337,6 +345,13 @@ export default function TransactionsScreen() {
       pathname: '/(app)/transaction/[id]',
       params: { id: 'new', formKey: String(Date.now()) },
     });
+  };
+
+  const refreshTransactions = () => {
+    if (!user?.uid || isRefreshing) return;
+    setIsRefreshing(true);
+    transactionCache.refresh(user.uid);
+    setRefreshVersion((version) => version + 1);
   };
 
   return (
@@ -562,28 +577,21 @@ export default function TransactionsScreen() {
           </Text>
         ) : null}
 
-        {loading ? (
-          <View style={styles.loadingState}>
-            <Text style={styles.status}>Carregando transações...</Text>
-            <ActivityIndicator
-              accessibilityLabel="Carregando transações"
-              color={colors.primary}
-              size="small"
-              testID="transactions-loading-indicator"
-            />
-          </View>
-        ) : currentListState.items.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>Nenhuma transação encontrada</Text>
-            <Text style={styles.emptyDescription}>
-              Cadastre uma movimentação ou ajuste os filtros para ver resultados.
-            </Text>
-            <PrimaryButton label="Nova transação" onPress={openNewTransaction} />
-          </View>
-        ) : (
-          <View style={styles.list}>
-            <View style={styles.listHeading}>
+        <View style={styles.list}>
+          <View style={styles.listHeading}>
+            <View style={styles.listHeadingContent}>
               <Text style={styles.sectionTitle}>Movimentações</Text>
+              {currentListState.lastUpdatedAt ? (
+                <Text style={styles.lastUpdated}>
+                  Atualizado às{' '}
+                  {currentListState.lastUpdatedAt.toLocaleTimeString('pt-BR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </Text>
+              ) : null}
+            </View>
+            {currentListState.items.length > 0 ? (
               <View style={styles.countBadge}>
                 <Text
                   accessibilityLabel={`${currentListState.items.length} transações exibidas`}
@@ -591,8 +599,54 @@ export default function TransactionsScreen() {
                   {currentListState.items.length}
                 </Text>
               </View>
+            ) : null}
+            <Pressable
+              accessibilityLabel={
+                isRefreshing || loading ? 'Atualizando transações' : 'Atualizar transações'
+              }
+              accessibilityRole="button"
+              accessibilityState={{
+                busy: isRefreshing || loading,
+                disabled: isRefreshing || loading,
+              }}
+              disabled={isRefreshing || loading}
+              onPress={refreshTransactions}
+              style={styles.refreshButton}>
+              {isRefreshing || loading ? (
+                <ActivityIndicator
+                  accessibilityLabel="Atualizando transações"
+                  color={colors.primary}
+                  size="small"
+                />
+              ) : (
+                <SymbolView
+                  name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+                  size={20}
+                  tintColor={colors.primary}
+                />
+              )}
+            </Pressable>
+          </View>
+          {loading ? (
+            <View style={styles.loadingState}>
+              <Text style={styles.status}>Carregando transações...</Text>
+              <ActivityIndicator
+                accessibilityLabel="Carregando transações"
+                color={colors.primary}
+                size="small"
+                testID="transactions-loading-indicator"
+              />
             </View>
-            {currentListState.items.map((transaction) => (
+          ) : currentListState.items.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>Nenhuma transação encontrada</Text>
+              <Text style={styles.emptyDescription}>
+                Cadastre uma movimentação ou ajuste os filtros para ver resultados.
+              </Text>
+              <PrimaryButton label="Nova transação" onPress={openNewTransaction} />
+            </View>
+          ) : (
+            currentListState.items.map((transaction) => (
               <View key={transaction.id} style={styles.transactionCard}>
                 <View style={styles.transactionMain}>
                   <View style={styles.transactionDetails}>
@@ -654,17 +708,17 @@ export default function TransactionsScreen() {
                   </Pressable>
                 </View>
               </View>
-            ))}
-            {currentListState.cursor ? (
-              <PrimaryButton
-                label="Carregar mais"
-                loading={currentListState.loadingMore}
-                onPress={loadMore}
-                disabled={currentListState.loadingMore}
-              />
-            ) : null}
-          </View>
-        )}
+            ))
+          )}
+          {!loading && currentListState.items.length > 0 && currentListState.cursor ? (
+            <PrimaryButton
+              label="Carregar mais"
+              loading={currentListState.loadingMore}
+              onPress={loadMore}
+              disabled={currentListState.loadingMore}
+            />
+          ) : null}
+        </View>
       </ScrollView>
       <Modal
         accessibilityViewIsModal
@@ -716,6 +770,8 @@ const styles = StyleSheet.create({
   heading: {
     alignItems: 'center',
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
   },
   title: {
@@ -738,6 +794,13 @@ const styles = StyleSheet.create({
     color: colors.onPrimary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  refreshButton: {
+    alignItems: 'center',
+    height: 40,
+    justifyContent: 'center',
+    marginLeft: 'auto',
+    width: 40,
   },
   filterCard: {
     backgroundColor: '#D9D9D9',
@@ -848,9 +911,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   listHeading: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
     gap: 8,
+  },
+  listHeadingContent: {
+    gap: 2,
   },
   countBadge: {
     alignItems: 'center',
@@ -985,6 +1051,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     paddingVertical: 12,
     textAlign: 'center',
+  },
+  lastUpdated: {
+    color: colors.textSecondary,
+    fontSize: 12,
   },
   loadingState: {
     alignItems: 'center',

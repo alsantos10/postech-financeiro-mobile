@@ -11,8 +11,8 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 ## Funcionalidades atuais
 
 - Autenticação Firebase por e-mail e senha, cadastro, recuperação de senha e sessão persistida com AsyncStorage.
-- Home com saldo consolidado, opção para ocultar o valor e até cinco transações recentes agrupadas por mês.
-- Extrato completo com filtros por tipo, subtipo, operação, categoria e período, paginação por cursor e estados de carregamento, erro e lista vazia.
+- Home com saldo consolidado, opção para ocultar o valor, até cinco transações recentes agrupadas por mês e atualização manual.
+- Extrato completo com filtros por tipo, subtipo, operação, categoria e período, paginação por cursor, atualização manual e horário da última atualização.
 - Criação, edição e exclusão de movimentações com direção derivada da operação, categorias fixas e valores em centavos; as datas aceitas abrangem hoje e os últimos 12 meses.
 - Recibos opcionais no formulário de transação: câmera, galeria ou PDF, limitados a 10 MB; recibos existentes podem ser abertos, substituídos ou removidos.
 - Área Estatísticas com gráficos de transferências por meio, investimentos por modalidade/operação, saídas por categoria e evolução mensal de entradas e saídas. Cada visão oferece períodos de 1, 3, 6 ou 12 meses e extrato paginado pertinente. Depósitos podem ser isolados pelo filtro de tipo em Transações; não há gráfico exclusivo para eles, e o gráfico mensal agrega todas as entradas.
@@ -22,7 +22,7 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 
 ## Arquitetura e estado
 
-As features seguem camadas de domínio, aplicação, infraestrutura e apresentação onde aplicável. A composição em `src/app/_layout.tsx` conecta os casos de uso aos adaptadores Firebase; telas e contextos de apresentação consomem as operações injetadas, sem importar o repositório concreto.
+As features seguem camadas de domínio, aplicação, infraestrutura e apresentação onde aplicável. A composição em `src/app/_layout.tsx` conecta os casos de uso aos adaptadores Firebase; telas e contextos de apresentação consomem as operações injetadas, sem importar o repositório concreto. O app usa o Firebase de desenvolvimento em execução; mocks e fakes ficam restritos aos testes, sem modo mock selecionável no aplicativo.
 
 - `src/features/auth/`: domínio, adaptador Firebase e apresentação de autenticação.
 - `src/features/transactions/`: domínio, casos de uso, análise paginada, repositório Firestore e apresentação de transações/estatísticas.
@@ -31,7 +31,7 @@ As features seguem camadas de domínio, aplicação, infraestrutura e apresenta�
 - `src/app/`: rotas Expo Router.
 - `src/app-tests/`: testes de apresentação fora da árvore de rotas do Expo Router.
 
-A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Busca textual no extrato e a migração de cartões e configurações permanecem pendentes. No web, Cartões exibe dois cartões de exemplo com ações sem comportamento integrado, e Configurações contém apenas texto informativo; esses fluxos não foram simulados no mobile.
+A camada de repositório de transações usa cache em memória por usuário, com validade de 30 segundos. Leituras com falha não são cacheadas; alterações bem-sucedidas invalidam os dados e logout limpa o cache daquele usuário. Na Home, os controles de atualização junto ao saldo e às transações recentes chamam a mesma rotina, que atualiza ambos os conjuntos ignorando o cache. Home, extrato, Estatísticas e Investimentos exibem o horário da última atualização; o cache não oferece persistência offline. As demais etapas de reatividade, performance e segurança da Fase 4 ainda estão em andamento. Cartões e Configurações ficam fora do escopo desta entrega e podem ser reavaliados depois: no web, Cartões exibe exemplos sem ações integradas, e Configurações contém apenas texto informativo.
 
 ## Configuração do Firebase
 
@@ -121,4 +121,4 @@ Portas locais: Auth `9099`, Firestore `8080` e Storage `9199`. O `.firebaserc` e
 
 As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros por tipo, subtipo, operação, categoria e período. Os gráficos percorrem todas as páginas do período antes de agregar os dados; os extratos de cada visão mantêm paginação por cursor.
 
-Busca textual ainda não está implementada. A estratégia de cache/listeners, as medições de performance e a validação completa de segurança da Fase 4 também permanecem pendentes.
+O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. Listeners em tempo real, pré-carregamento, medições de performance e a validação completa de segurança da Fase 4 permanecem pendentes.

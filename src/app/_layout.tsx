@@ -10,6 +10,7 @@ import {
   GetTransactionBalance,
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
+import { TransactionCacheActions } from '@/features/transactions/application/TransactionCacheActions';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import {
@@ -18,7 +19,10 @@ import {
 } from '@/features/transactions/application/ReceiptActions';
 import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { FirebaseReceiptStorage } from '@/features/transactions/infrastructure/FirebaseReceiptStorage';
-import { transactionRepository } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
+import {
+  transactionDataCache,
+  transactionRepository,
+} from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { AuthProvider } from '@/shared/contexts/AuthContext';
 import { RecentTransactionsProvider } from '@/shared/contexts/RecentTransactionsContext';
 import { ReceiptActionsProvider } from '@/shared/contexts/ReceiptActionsContext';
@@ -42,6 +46,7 @@ const transactionActions = {
   getTransactionBalance: new GetTransactionBalance(transactionRepository),
   getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
   listTransactions,
+  transactionCache: new TransactionCacheActions(transactionDataCache),
   updateTransaction: new UpdateTransaction(transactionRepository),
 };
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import type { AuthUser } from '@/features/auth/domain/AuthUser';
 import {
@@ -21,6 +21,7 @@ import type {
   ListTransactionsQuery,
   TransactionRepository,
 } from '@/features/transactions/domain/TransactionRepository';
+import { createTestTransactionCacheActions } from './createTestTransactionCacheActions';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
@@ -73,6 +74,9 @@ const user: AuthUser = {
 };
 
 describe('TransactionsScreen', () => {
+  let repository: jest.Mocked<TransactionRepository>;
+  let transactionCache: ReturnType<typeof createTestTransactionCacheActions>;
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(useAuth).mockReturnValue({
@@ -87,6 +91,7 @@ describe('TransactionsScreen', () => {
     jest.mocked(useBalance).mockReturnValue({
       userId: user.uid,
       balanceCents: 0,
+      lastUpdatedAt: null,
       isLoading: false,
       error: null,
       refreshBalance: jest.fn(async () => {}),
@@ -94,6 +99,7 @@ describe('TransactionsScreen', () => {
     jest.mocked(useRecentTransactions).mockReturnValue({
       userId: user.uid,
       transactions: [],
+      lastUpdatedAt: null,
       isLoading: false,
       error: null,
       refreshRecentTransactions: jest.fn(async () => {}),
@@ -110,7 +116,7 @@ describe('TransactionsScreen', () => {
       uploadReceipt: new UploadReceipt(receiptStorage),
     });
 
-    const repository: jest.Mocked<TransactionRepository> = {
+    repository = {
       getBalanceCents: jest.fn(),
       list: jest.fn(
         (_query: ListTransactionsQuery) => new Promise<TransactionPage>(() => {}),
@@ -120,6 +126,7 @@ describe('TransactionsScreen', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
+    transactionCache = createTestTransactionCacheActions();
     const listTransactions = new ListTransactions(repository);
     jest.mocked(useTransactionActions).mockReturnValue({
       createTransaction: new CreateTransaction(repository),
@@ -129,6 +136,7 @@ describe('TransactionsScreen', () => {
       getTransactionBalance: new GetTransactionBalance(repository),
       getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
       listTransactions,
+      transactionCache,
       updateTransaction: new UpdateTransaction(repository),
     });
   });
@@ -138,5 +146,17 @@ describe('TransactionsScreen', () => {
 
     expect(screen.getByText('Carregando transações...')).toBeTruthy();
     expect(screen.getByTestId('transactions-loading-indicator')).toBeTruthy();
+  });
+
+  it('forces a fresh list query when the user requests an update', async () => {
+    repository.list.mockResolvedValue({ items: [], nextCursor: null });
+    const refreshCache = jest.spyOn(transactionCache, 'refresh');
+    await render(<TransactionsScreen />);
+    await waitFor(() => expect(repository.list).toHaveBeenCalledTimes(1));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Atualizar transações' }));
+
+    await waitFor(() => expect(repository.list).toHaveBeenCalledTimes(2));
+    expect(refreshCache).toHaveBeenCalledWith(user.uid);
   });
 });

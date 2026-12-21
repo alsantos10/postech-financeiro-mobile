@@ -10,6 +10,7 @@ import {
 import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
+import { TransactionCacheActions } from '@/features/transactions/application/TransactionCacheActions';
 
 export interface TransactionActions {
   createTransaction: CreateTransaction;
@@ -19,6 +20,7 @@ export interface TransactionActions {
   getInvestmentOverview: GetInvestmentOverview;
   getTransactionAnalytics: GetTransactionAnalytics;
   listTransactions: ListTransactions;
+  transactionCache: TransactionCacheActions;
   updateTransaction: UpdateTransaction;
 }
 

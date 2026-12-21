@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import type { AuthUser } from '@/features/auth/domain/AuthUser';
 import {
@@ -17,6 +17,7 @@ import type {
   ListTransactionsQuery,
   TransactionRepository,
 } from '@/features/transactions/domain/TransactionRepository';
+import { createTestTransactionCacheActions } from './createTestTransactionCacheActions';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import InvestmentsScreen from '@/app/(app)/investments';
@@ -46,6 +47,9 @@ const user: AuthUser = {
 };
 
 describe('InvestmentsScreen', () => {
+  let repository: jest.Mocked<TransactionRepository>;
+  let transactionCache: ReturnType<typeof createTestTransactionCacheActions>;
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(useAuth).mockReturnValue({
@@ -94,7 +98,7 @@ describe('InvestmentsScreen', () => {
         createdAt: transactionDate,
       },
     ];
-    const repository: jest.Mocked<TransactionRepository> = {
+    repository = {
       getBalanceCents: jest.fn(),
       list: jest.fn(
         async (_query: ListTransactionsQuery): Promise<TransactionPage> => ({
@@ -107,6 +111,7 @@ describe('InvestmentsScreen', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
+    transactionCache = createTestTransactionCacheActions();
     const listTransactions = new ListTransactions(repository);
     jest.mocked(useTransactionActions).mockReturnValue({
       createTransaction: new CreateTransaction(repository),
@@ -116,6 +121,7 @@ describe('InvestmentsScreen', () => {
       getTransactionBalance: new GetTransactionBalance(repository),
       getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
       listTransactions,
+      transactionCache,
       updateTransaction: new UpdateTransaction(repository),
     });
   });
@@ -135,5 +141,10 @@ describe('InvestmentsScreen', () => {
     expect(screen.getByText('Movimentação por modalidade')).toBeTruthy();
     expect(screen.getByText('Fundos de investimento')).toBeTruthy();
     expect(screen.getByText('Tesouro Direto')).toBeTruthy();
+
+    const refreshCache = jest.spyOn(transactionCache, 'refresh');
+    await fireEvent.press(screen.getByRole('button', { name: 'Atualizar investimentos' }));
+    await waitFor(() => expect(repository.list).toHaveBeenCalledTimes(2));
+    expect(refreshCache).toHaveBeenCalledWith(user.uid);
   });
 });

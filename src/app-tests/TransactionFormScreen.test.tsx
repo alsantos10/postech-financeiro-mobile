@@ -21,6 +21,7 @@ import {
 import type { TransactionRepository } from '@/features/transactions/domain/TransactionRepository';
 import { useReceiptActions } from '@/shared/contexts/ReceiptActionsContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
+import { createTestTransactionCacheActions } from './createTestTransactionCacheActions';
 
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), back: jest.fn() },
@@ -108,6 +109,7 @@ describe('TransactionFormScreen receipt attachment', () => {
       getTransactionBalance: new GetTransactionBalance(repository),
       getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
       listTransactions,
+      transactionCache: createTestTransactionCacheActions(),
       updateTransaction: new UpdateTransaction(repository),
     });
     jest.mocked(useReceiptActions).mockReturnValue({

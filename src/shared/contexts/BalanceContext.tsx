@@ -15,6 +15,7 @@ import { useTransactionActions } from '@/shared/contexts/TransactionActionsConte
 interface BalanceState {
   userId: string | null;
   balanceCents: number | null;
+  lastUpdatedAt: Date | null;
   isLoading: boolean;
   error: string | null;
 }
@@ -26,6 +27,7 @@ interface BalanceContextValue extends BalanceState {
 const EMPTY_BALANCE: BalanceState = {
   userId: null,
   balanceCents: null,
+  lastUpdatedAt: null,
   isLoading: false,
   error: null,
 };
@@ -34,7 +36,10 @@ const BalanceContext = createContext<BalanceContextValue | null>(null);
 
 export function BalanceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { getTransactionBalance } = useTransactionActions();
+  const {
+    getTransactionBalance,
+    transactionCache,
+  } = useTransactionActions();
   const balanceRequestId = useRef(0);
   const [balanceState, setBalanceState] = useState(EMPTY_BALANCE);
 
@@ -43,20 +48,27 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
       try {
         const balanceCents = await getTransactionBalance.execute(userId);
         if (balanceRequestId.current === currentRequestId) {
-          setBalanceState({ userId, balanceCents, isLoading: false, error: null });
+          setBalanceState({
+            userId,
+            balanceCents,
+            lastUpdatedAt: transactionCache.getLastUpdatedAt(userId, 'balance'),
+            isLoading: false,
+            error: null,
+          });
         }
       } catch (error) {
         if (balanceRequestId.current === currentRequestId) {
           setBalanceState({
             userId,
             balanceCents: null,
+            lastUpdatedAt: transactionCache.getLastUpdatedAt(userId, 'balance'),
             isLoading: false,
             error: error instanceof Error ? error.message : 'Não foi possível carregar o saldo.',
           });
         }
       }
     },
-    [getTransactionBalance],
+    [getTransactionBalance, transactionCache],
   );
 
   const refreshBalance = useCallback(async () => {
@@ -68,13 +80,14 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    transactionCache.refresh(userId);
     setBalanceState((current) =>
       current.userId === userId
         ? { ...current, isLoading: true, error: null }
-        : { userId, balanceCents: null, isLoading: true, error: null },
+        : { userId, balanceCents: null, lastUpdatedAt: null, isLoading: true, error: null },
     );
     await loadBalance(userId, currentRequestId);
-  }, [loadBalance, user?.uid]);
+  }, [loadBalance, transactionCache, user?.uid]);
 
   useEffect(() => {
     const userId = user?.uid;
@@ -94,6 +107,7 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
     return {
       userId,
       balanceCents: balanceMatchesUser ? balanceState.balanceCents : null,
+      lastUpdatedAt: balanceMatchesUser ? balanceState.lastUpdatedAt : null,
       isLoading: balanceMatchesUser ? balanceState.isLoading : Boolean(userId),
       error: balanceMatchesUser ? balanceState.error : null,
       refreshBalance,

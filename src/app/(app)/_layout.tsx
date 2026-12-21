@@ -13,16 +13,19 @@ import { getAuthErrorMessage } from '@/features/auth/presentation/getAuthErrorMe
 import { AuthStatusScreen } from '@/shared/components/AuthStatusScreen';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { BalanceProvider } from '@/shared/contexts/BalanceContext';
+import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
 
 function AppDrawerContent(props: DrawerContentComponentProps) {
   const { user, signOut } = useAuth();
+  const { transactionCache } = useTransactionActions();
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const handleSignOut = async () => {
     setSignOutError(null);
     try {
       await signOut();
+      if (user?.uid) transactionCache.clearUser(user.uid);
     } catch (error) {
       setSignOutError(getAuthErrorMessage(error));
     }

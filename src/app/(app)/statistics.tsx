@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -277,11 +278,13 @@ function getTransactionDetails(transaction: Transaction): string {
 
 export default function StatisticsScreen() {
   const { user } = useAuth();
-  const { getTransactionAnalytics, listTransactions } = useTransactionActions();
+  const { getTransactionAnalytics, listTransactions, transactionCache } =
+    useTransactionActions();
   const [referenceDate] = useState(() => new Date());
   const [periodMonths, setPeriodMonths] = useState<number>(3);
   const [view, setView] = useState<AnalyticsView>('transfers');
   const [selectedCategory, setSelectedCategory] = useState<TransactionCategory | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [analyticsState, setAnalyticsState] = useState(EMPTY_ANALYTICS);
   const [statementState, setStatementState] = useState(EMPTY_STATEMENT);
   const chartOpacity = useRef(new Animated.Value(1)).current;
@@ -292,6 +295,7 @@ export default function StatisticsScreen() {
   );
   const analyticsKey = JSON.stringify([
     user?.uid,
+    refreshVersion,
     periodRange.fromDate.getTime(),
     periodRange.toDate.getTime(),
   ]);
@@ -314,6 +318,7 @@ export default function StatisticsScreen() {
   }, [periodRange, selectedCategory, view]);
   const statementKey = JSON.stringify([
     user?.uid,
+    refreshVersion,
     view,
     selectedCategory,
     periodRange.fromDate.getTime(),
@@ -462,12 +467,55 @@ export default function StatisticsScreen() {
   const periodLabel = `${formatTransactionDate(periodRange.fromDate)} a ${formatTransactionDate(
     periodRange.toDate,
   )}`;
+  const isRefreshing = analyticsLoading || statementLoading;
+  const lastUpdatedAt = user?.uid
+    ? transactionCache.getLastUpdatedAt(user.uid, 'transactions')
+    : null;
+  const refreshStatistics = () => {
+    if (!user?.uid || isRefreshing) return;
+    transactionCache.refresh(user.uid);
+    setRefreshVersion((version) => version + 1);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Estatísticas</Text>
+        <View style={styles.heading}>
+          <Text style={styles.title}>Estatísticas</Text>
+          <Pressable
+            accessibilityLabel={
+              isRefreshing ? 'Atualizando estatísticas' : 'Atualizar estatísticas'
+            }
+            accessibilityRole="button"
+            accessibilityState={{ busy: isRefreshing, disabled: isRefreshing }}
+            disabled={isRefreshing}
+            onPress={refreshStatistics}
+            style={styles.refreshButton}>
+            {isRefreshing ? (
+              <ActivityIndicator
+                accessibilityLabel="Atualizando estatísticas"
+                color={colors.primary}
+                size="small"
+              />
+            ) : (
+              <SymbolView
+                name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+                size={20}
+                tintColor={colors.primary}
+              />
+            )}
+          </Pressable>
+        </View>
         <Text style={styles.subtitle}>Explore a movimentação da sua conta por período.</Text>
+        {lastUpdatedAt ? (
+          <Text style={styles.lastUpdated}>
+            Atualizado às{' '}
+            {lastUpdatedAt.toLocaleTimeString('pt-BR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </Text>
+        ) : null}
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Período</Text>
@@ -663,6 +711,21 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 14,
     marginTop: -10,
+  },
+  heading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  refreshButton: {
+    alignItems: 'center',
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  lastUpdated: {
+    color: colors.textSecondary,
+    fontSize: 12,
   },
   card: {
     backgroundColor: colors.surface,

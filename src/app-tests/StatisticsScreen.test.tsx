@@ -16,6 +16,7 @@ import type {
   ListTransactionsQuery,
   TransactionRepository,
 } from '@/features/transactions/domain/TransactionRepository';
+import { createTestTransactionCacheActions } from './createTestTransactionCacheActions';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import StatisticsScreen from '@/app/(app)/statistics';
@@ -114,6 +115,7 @@ describe('StatisticsScreen', () => {
       getTransactionBalance: new GetTransactionBalance(repository),
       getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
       listTransactions,
+      transactionCache: createTestTransactionCacheActions(),
       updateTransaction: new UpdateTransaction(repository),
     });
   });

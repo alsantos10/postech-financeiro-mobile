@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import type { Transaction } from '@/features/transactions/domain/Transaction';
@@ -57,6 +57,7 @@ describe('HomeScreen', () => {
     jest.mocked(useBalance).mockReturnValue({
       userId: 'user-1',
       balanceCents: 5000,
+      lastUpdatedAt: null,
       isLoading: false,
       error: null,
       refreshBalance,
@@ -64,6 +65,7 @@ describe('HomeScreen', () => {
     jest.mocked(useRecentTransactions).mockReturnValue({
       userId: 'user-1',
       transactions: recentTransactions,
+      lastUpdatedAt: null,
       isLoading: false,
       error: null,
       refreshRecentTransactions,
@@ -82,10 +84,49 @@ describe('HomeScreen', () => {
     expect(router.push).toHaveBeenCalledWith('/(app)/transactions');
   });
 
+  it('refreshes both home datasets from either control and shows their update times', async () => {
+    const updatedAt = new Date(2026, 1, 25, 9, 5);
+    jest.mocked(useBalance).mockReturnValue({
+      userId: 'user-1',
+      balanceCents: 5000,
+      lastUpdatedAt: updatedAt,
+      isLoading: false,
+      error: null,
+      refreshBalance,
+    });
+    jest.mocked(useRecentTransactions).mockReturnValue({
+      userId: 'user-1',
+      transactions: recentTransactions,
+      lastUpdatedAt: updatedAt,
+      isLoading: false,
+      error: null,
+      refreshRecentTransactions,
+    });
+
+    await render(<HomeScreen />);
+    expect(screen.getAllByText('Atualizado às 09:05')).toHaveLength(2);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Atualizar saldo' }));
+    await waitFor(() => {
+      expect(refreshBalance).toHaveBeenCalledTimes(1);
+      expect(refreshRecentTransactions).toHaveBeenCalledTimes(1);
+    });
+
+    jest.clearAllMocks();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Atualizar transações recentes' }),
+    );
+    await waitFor(() => {
+      expect(refreshBalance).toHaveBeenCalledTimes(1);
+      expect(refreshRecentTransactions).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('allows retrying when recent transactions fail to load', async () => {
     jest.mocked(useBalance).mockReturnValue({
       userId: 'user-1',
       balanceCents: 5000,
+      lastUpdatedAt: null,
       isLoading: false,
       error: null,
       refreshBalance,
@@ -93,6 +134,7 @@ describe('HomeScreen', () => {
     jest.mocked(useRecentTransactions).mockReturnValue({
       userId: 'user-1',
       transactions: [],
+      lastUpdatedAt: null,
       isLoading: false,
       error: 'Falha ao carregar.',
       refreshRecentTransactions,
@@ -108,6 +150,7 @@ describe('HomeScreen', () => {
     jest.mocked(useRecentTransactions).mockReturnValue({
       userId: 'user-1',
       transactions: [],
+      lastUpdatedAt: null,
       isLoading: true,
       error: null,
       refreshRecentTransactions,

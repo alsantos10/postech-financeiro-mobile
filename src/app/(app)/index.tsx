@@ -32,6 +32,13 @@ function formatCurrency(amountCents: number): string {
   );
 }
 
+function formatUpdatedAt(date: Date): string {
+  return `Atualizado às ${date.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+}
+
 function getTransactionDetails(transaction: Transaction): string {
   const typeLabel = TRANSACTION_TYPE_LABELS[transaction.type];
   const operation = transaction.operation
@@ -57,17 +64,31 @@ export default function HomeScreen() {
     balanceCents,
     error,
     isLoading,
+    lastUpdatedAt: balanceLastUpdatedAt,
     refreshBalance,
   } = useBalance();
   const {
     error: recentError,
     isLoading: isRecentLoading,
+    lastUpdatedAt: transactionsLastUpdatedAt,
     transactions: recentTransactions,
     refreshRecentTransactions,
   } = useRecentTransactions();
   const [balanceVisible, setBalanceVisible] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const firstName = user?.displayName?.trim().split(/\s+/)[0];
   const transactionGroups = groupTransactionsByMonth(recentTransactions);
+  const isHomeDataBusy = isRefreshing || isLoading || isRecentLoading;
+
+  const refreshHome = async () => {
+    if (isHomeDataBusy) return;
+    setIsRefreshing(true);
+    try {
+      await Promise.all([refreshBalance(), refreshRecentTransactions()]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -81,21 +102,51 @@ export default function HomeScreen() {
           <View style={styles.balanceSection}>
             <View style={styles.balanceLabelRow}>
               <Text style={styles.balanceLabel}>Saldo</Text>
-              <Pressable
-                accessibilityLabel={balanceVisible ? 'Ocultar saldo' : 'Mostrar saldo'}
-                accessibilityRole="button"
-                onPress={() => setBalanceVisible((visible) => !visible)}
-                style={styles.visibilityButton}>
-                <SymbolView
-                  name={{
-                    ios: balanceVisible ? 'eye' : 'eye.slash',
-                    android: balanceVisible ? 'visibility' : 'visibility_off',
-                    web: balanceVisible ? 'visibility' : 'visibility_off',
+              <View style={styles.balanceActions}>
+                <Pressable
+                  accessibilityLabel={
+                    isHomeDataBusy
+                      ? 'Atualizando saldo e transações recentes'
+                      : 'Atualizar saldo'
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    busy: isHomeDataBusy,
+                    disabled: isHomeDataBusy,
                   }}
-                  size={21}
-                  tintColor={colors.onPrimary}
-                />
-              </Pressable>
+                  disabled={isHomeDataBusy}
+                  onPress={() => void refreshHome()}
+                  style={styles.visibilityButton}>
+                  {isHomeDataBusy ? (
+                    <ActivityIndicator
+                      accessibilityLabel="Atualizando saldo e transações recentes"
+                      color={colors.onPrimary}
+                      size="small"
+                    />
+                  ) : (
+                    <SymbolView
+                      name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+                      size={20}
+                      tintColor={colors.onPrimary}
+                    />
+                  )}
+                </Pressable>
+                <Pressable
+                  accessibilityLabel={balanceVisible ? 'Ocultar saldo' : 'Mostrar saldo'}
+                  accessibilityRole="button"
+                  onPress={() => setBalanceVisible((visible) => !visible)}
+                  style={styles.visibilityButton}>
+                  <SymbolView
+                    name={{
+                      ios: balanceVisible ? 'eye' : 'eye.slash',
+                      android: balanceVisible ? 'visibility' : 'visibility_off',
+                      web: balanceVisible ? 'visibility' : 'visibility_off',
+                    }}
+                    size={21}
+                    tintColor={colors.onPrimary}
+                  />
+                </Pressable>
+              </View>
             </View>
             <View style={styles.separator} />
             {isLoading && balanceCents === null ? (
@@ -121,6 +172,9 @@ export default function HomeScreen() {
                     : 'R$ ••••••'}
               </Text>
             )}
+            {balanceLastUpdatedAt ? (
+              <Text style={styles.lastUpdated}>{formatUpdatedAt(balanceLastUpdatedAt)}</Text>
+            ) : null}
           </View>
         </View>
 
@@ -138,13 +192,50 @@ export default function HomeScreen() {
 
         <View style={styles.recentSection}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Transações recentes</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/(app)/transactions')}
-              style={styles.viewAllButton}>
-              <Text style={styles.viewAllText}>Ver todas</Text>
-            </Pressable>
+            <View style={styles.sectionTitleBlock}>
+              <Text style={styles.sectionTitle}>Transações recentes</Text>
+              {transactionsLastUpdatedAt ? (
+                <Text style={styles.lastUpdated}>
+                  {formatUpdatedAt(transactionsLastUpdatedAt)}
+                </Text>
+              ) : null}
+            </View>
+            <View style={styles.sectionActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isHomeDataBusy
+                    ? 'Atualizando saldo e transações recentes'
+                    : 'Atualizar transações recentes'
+                }
+                accessibilityState={{
+                  busy: isHomeDataBusy,
+                  disabled: isHomeDataBusy,
+                }}
+                disabled={isHomeDataBusy}
+                onPress={() => void refreshHome()}
+                style={styles.refreshButton}>
+                {isHomeDataBusy ? (
+                  <ActivityIndicator
+                    accessibilityLabel="Atualizando saldo e transações recentes"
+                    color={colors.primary}
+                    size="small"
+                  />
+                ) : (
+                  <SymbolView
+                    name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+                    size={20}
+                    tintColor={colors.primary}
+                  />
+                )}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/(app)/transactions')}
+                style={styles.viewAllButton}>
+                <Text style={styles.viewAllText}>Ver todas</Text>
+              </Pressable>
+            </View>
           </View>
 
           {isRecentLoading && recentTransactions.length === 0 ? (
@@ -256,6 +347,11 @@ const styles = StyleSheet.create({
   balanceLabelRow: {
     alignItems: 'center',
     flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  balanceActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
     gap: 10,
   },
   balanceLabel: {
@@ -320,14 +416,31 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   sectionHeader: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 4,
+    width: '100%',
+  },
+  sectionTitleBlock: {
+    flexShrink: 1,
+    gap: 2,
+  },
+  sectionActions: {
+    alignItems: 'flex-end',
+    flexDirection: 'column',
+    gap: 0,
   },
   sectionTitle: {
     color: colors.text,
     fontSize: 20,
     fontWeight: '700',
+  },
+  refreshButton: {
+    alignItems: 'center',
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
   },
   viewAllButton: {
     justifyContent: 'center',
@@ -338,6 +451,10 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  lastUpdated: {
+    color: colors.textSecondary,
+    fontSize: 12,
   },
   recentStatus: {
     color: colors.textSecondary,

@@ -16,6 +16,7 @@ import { ListTransactions } from '@/features/transactions/application/ListTransa
 import type { Transaction } from '@/features/transactions/domain/Transaction';
 import type { TransactionPage } from '@/features/transactions/domain/TransactionQuery';
 import type { TransactionRepository } from '@/features/transactions/domain/TransactionRepository';
+import { createTestTransactionCacheActions } from '@/app-tests/createTestTransactionCacheActions';
 import { AuthProvider } from '@/shared/contexts/AuthContext';
 import { RecentTransactionsProvider, useRecentTransactions } from './RecentTransactionsContext';
 import { TransactionActionsProvider } from './TransactionActionsContext';
@@ -80,6 +81,8 @@ describe('RecentTransactionsProvider', () => {
       signOut: jest.fn(async () => {}),
     };
 
+    const transactionCache = createTestTransactionCacheActions();
+    const refreshCache = jest.spyOn(transactionCache, 'refresh');
     const listTransactions = new ListTransactions(repository);
     await render(
       <AuthProvider repository={authRepository}>
@@ -92,6 +95,7 @@ describe('RecentTransactionsProvider', () => {
             getTransactionBalance: new GetTransactionBalance(repository),
             getTransactionAnalytics: new GetTransactionAnalytics(listTransactions),
             listTransactions,
+            transactionCache,
             updateTransaction: new UpdateTransaction(repository),
           }}>
           <RecentTransactionsProvider>
@@ -113,5 +117,6 @@ describe('RecentTransactionsProvider', () => {
 
     fireEvent.press(screen.getByRole('button', { name: 'Refresh recent transactions' }));
     await waitFor(() => expect(repository.list).toHaveBeenCalledTimes(2));
+    expect(refreshCache).toHaveBeenCalledWith(user.uid);
   });
 });

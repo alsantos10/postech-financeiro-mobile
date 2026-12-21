@@ -16,6 +16,7 @@ import { useTransactionActions } from '@/shared/contexts/TransactionActionsConte
 interface RecentTransactionsState {
   userId: string | null;
   transactions: Transaction[];
+  lastUpdatedAt: Date | null;
   isLoading: boolean;
   error: string | null;
 }
@@ -27,6 +28,7 @@ interface RecentTransactionsContextValue extends RecentTransactionsState {
 const EMPTY_STATE: RecentTransactionsState = {
   userId: null,
   transactions: [],
+  lastUpdatedAt: null,
   isLoading: false,
   error: null,
 };
@@ -36,7 +38,10 @@ const RecentTransactionsContext = createContext<RecentTransactionsContextValue |
 
 export function RecentTransactionsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { listTransactions } = useTransactionActions();
+  const {
+    listTransactions,
+    transactionCache,
+  } = useTransactionActions();
   const requestId = useRef(0);
   const [state, setState] = useState(EMPTY_STATE);
 
@@ -45,13 +50,20 @@ export function RecentTransactionsProvider({ children }: { children: ReactNode }
       try {
         const page = await listTransactions.execute({ userId, pageSize: PAGE_SIZE });
         if (requestId.current === currentRequestId) {
-          setState({ userId, transactions: page.items, isLoading: false, error: null });
+          setState({
+            userId,
+            transactions: page.items,
+            lastUpdatedAt: transactionCache.getLastUpdatedAt(userId, 'transactions'),
+            isLoading: false,
+            error: null,
+          });
         }
       } catch (error) {
         if (requestId.current === currentRequestId) {
           setState({
             userId,
             transactions: [],
+            lastUpdatedAt: transactionCache.getLastUpdatedAt(userId, 'transactions'),
             isLoading: false,
             error:
               error instanceof Error
@@ -61,7 +73,7 @@ export function RecentTransactionsProvider({ children }: { children: ReactNode }
         }
       }
     },
-    [listTransactions],
+    [listTransactions, transactionCache],
   );
 
   const refreshRecentTransactions = useCallback(async () => {
@@ -73,13 +85,14 @@ export function RecentTransactionsProvider({ children }: { children: ReactNode }
       return;
     }
 
+    transactionCache.refresh(userId);
     setState((current) =>
       current.userId === userId
         ? { ...current, isLoading: true, error: null }
-        : { userId, transactions: [], isLoading: true, error: null },
+        : { userId, transactions: [], lastUpdatedAt: null, isLoading: true, error: null },
     );
     await loadTransactions(userId, currentRequestId);
-  }, [loadTransactions, user?.uid]);
+  }, [loadTransactions, transactionCache, user?.uid]);
 
   useEffect(() => {
     const userId = user?.uid;
@@ -99,6 +112,7 @@ export function RecentTransactionsProvider({ children }: { children: ReactNode }
     return {
       userId,
       transactions: matchesUser ? state.transactions : [],
+      lastUpdatedAt: matchesUser ? state.lastUpdatedAt : null,
       isLoading: matchesUser ? state.isLoading : Boolean(userId),
       error: matchesUser ? state.error : null,
       refreshRecentTransactions,
