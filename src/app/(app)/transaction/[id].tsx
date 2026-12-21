@@ -1,10 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
+  Alert,
+  Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,9 +26,15 @@ import {
   TRANSACTION_TYPES,
   TRANSFER_SUBTYPES,
   TRANSFER_OPERATIONS,
+  type Transaction,
   type TransactionOperation,
   type TransactionType,
 } from '@/features/transactions/domain/Transaction';
+import {
+  normalizeReceiptFile,
+  type ReceiptFile,
+  type StoredReceipt,
+} from '@/features/transactions/application/ReceiptActions';
 import {
   INVESTMENT_OPERATION_OPTIONS,
   TRANSACTION_CATEGORY_OPTIONS,
@@ -46,6 +58,7 @@ import { PrimaryButton } from '@/shared/components/PrimaryButton';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
+import { useReceiptActions } from '@/shared/contexts/ReceiptActionsContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
 
@@ -69,6 +82,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
   const { user } = useAuth();
   const { refreshBalance } = useBalance();
   const { refreshRecentTransactions } = useRecentTransactions();
+  const { deleteReceipt, uploadReceipt } = useReceiptActions();
   const { createTransaction, getTransaction, updateTransaction } = useTransactionActions();
   const isEditing = id !== 'new';
   const [selectedTransactionDate, setSelectedTransactionDate] = useState(() =>
@@ -78,8 +92,14 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
   const [loadedTransaction, setLoadedTransaction] = useState<{
     key: string;
     error: string | null;
+    transaction?: Transaction;
   } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [selectedReceipt, setSelectedReceipt] = useState<ReceiptFile | null>(null);
+  const [removeExistingReceipt, setRemoveExistingReceipt] = useState(false);
+  const [isPickingReceipt, setIsPickingReceipt] = useState(false);
+  const [cancelConfirmationVisible, setCancelConfirmationVisible] = useState(false);
   const loadKey = JSON.stringify([user?.uid, id]);
   const loadState = loadedTransaction?.key === loadKey ? loadedTransaction : null;
   const loadingTransaction = isEditing && !loadState;
@@ -90,7 +110,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     handleSubmit,
     reset,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
@@ -145,7 +165,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
           amount: formatCurrencyInput(String(transaction.amountCents)),
           description: transaction.description,
         });
-        setLoadedTransaction({ key: loadKey, error: null });
+        setLoadedTransaction({ key: loadKey, error: null, transaction });
       })
       .catch((error: unknown) => {
         if (active) setLoadedTransaction({ key: loadKey, error: toErrorMessage(error) });
@@ -156,6 +176,127 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     };
   }, [getTransaction, id, isEditing, loadKey, reset, user?.uid]);
 
+  const currentReceipt =
+    loadState?.transaction?.receiptUrl && loadState.transaction.receiptPath
+      ? {
+          url: loadState.transaction.receiptUrl,
+          path: loadState.transaction.receiptPath,
+        }
+      : null;
+  const hasUnsavedChanges = isDirty || selectedReceipt !== null || removeExistingReceipt;
+
+  const acceptReceipt = (file: ReceiptFile) => {
+    try {
+      setSelectedReceipt(normalizeReceiptFile(file));
+      setRemoveExistingReceipt(false);
+      setReceiptError(null);
+    } catch (error) {
+      setReceiptError(toErrorMessage(error));
+    }
+  };
+
+  const pickReceiptImage = async (source: 'camera' | 'library') => {
+    setIsPickingReceipt(true);
+    setReceiptError(null);
+    try {
+      const permission =
+        source === 'camera'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        throw new Error(
+          source === 'camera'
+            ? 'Permita o acesso à câmera para fotografar o recibo.'
+            : 'Permita o acesso às imagens para selecionar um recibo.',
+        );
+      }
+
+      const options = {
+        mediaTypes: ['images'] as ImagePicker.MediaType[],
+        quality: 0.8,
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      };
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync(options)
+          : await ImagePicker.launchImageLibraryAsync(options);
+      if (result.canceled) return;
+
+      const asset = result.assets[0];
+      if (!asset) throw new Error('Não foi possível carregar a imagem selecionada.');
+      const fileName = asset.fileName?.toLowerCase();
+      const fallbackMimeType =
+        fileName?.endsWith('.png')
+          ? 'image/png'
+          : fileName?.endsWith('.jpg') || fileName?.endsWith('.jpeg')
+            ? 'image/jpeg'
+            : fileName
+              ? undefined
+              : 'image/jpeg';
+      const mimeType = asset.mimeType ?? fallbackMimeType;
+      const extension = mimeType === 'image/png' ? 'png' : 'jpg';
+      acceptReceipt({
+        uri: asset.uri,
+        name: asset.fileName ?? `recibo.${extension}`,
+        mimeType,
+        sizeBytes: asset.fileSize,
+      });
+    } catch (error) {
+      setReceiptError(toErrorMessage(error));
+    } finally {
+      setIsPickingReceipt(false);
+    }
+  };
+
+  const pickReceiptPdf = async () => {
+    setIsPickingReceipt(true);
+    setReceiptError(null);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled) return;
+
+      const asset = result.assets[0];
+      if (!asset) throw new Error('Não foi possível carregar o PDF selecionado.');
+      acceptReceipt({
+        uri: asset.uri,
+        name: asset.name,
+        mimeType: asset.mimeType ?? 'application/pdf',
+        sizeBytes: asset.size,
+      });
+    } catch (error) {
+      setReceiptError(toErrorMessage(error));
+    } finally {
+      setIsPickingReceipt(false);
+    }
+  };
+
+  const openCurrentReceipt = async () => {
+    if (!currentReceipt) return;
+    try {
+      await Linking.openURL(currentReceipt.url);
+    } catch (error) {
+      setReceiptError(toErrorMessage(error));
+    }
+  };
+
+  const requestCancelEditing = () => {
+    if (hasUnsavedChanges) {
+      setCancelConfirmationVisible(true);
+      return;
+    }
+    router.back();
+  };
+
+  const cancelEditing = () => {
+    setCancelConfirmationVisible(false);
+    router.back();
+  };
+
   const onSubmit = async (values: TransactionFormValues) => {
     if (!user?.uid || !id) {
       setSubmitError('É necessário estar autenticado para salvar uma transação.');
@@ -163,6 +304,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     }
 
     setSubmitError(null);
+    setReceiptError(null);
     try {
       if (!isEditing && !isTransactionDateSelectable(selectedTransactionDate)) {
         throw new RangeError('A data deve estar entre hoje e os últimos 12 meses.');
@@ -185,13 +327,49 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
         description: values.description.trim(),
       };
 
-      if (isEditing) {
-        await updateTransaction.execute(user.uid, id, input);
-      } else {
-        await createTransaction.execute(user.uid, {
-          ...input,
-          transactionDate: selectedTransactionDate,
-        });
+      let uploadedReceipt: StoredReceipt | undefined;
+      if (selectedReceipt) {
+        uploadedReceipt = await uploadReceipt.execute(user.uid, selectedReceipt);
+      }
+      const receiptChange = uploadedReceipt
+        ? { receipt: uploadedReceipt }
+        : removeExistingReceipt
+          ? { receipt: null }
+          : {};
+
+      try {
+        if (isEditing) {
+          await updateTransaction.execute(user.uid, id, { ...input, ...receiptChange });
+        } else {
+          await createTransaction.execute(user.uid, {
+            ...input,
+            ...receiptChange,
+            transactionDate: selectedTransactionDate,
+          });
+        }
+      } catch (saveError) {
+        if (uploadedReceipt) {
+          try {
+            await deleteReceipt.execute(user.uid, uploadedReceipt.path);
+          } catch (cleanupError) {
+            throw new Error(
+              `Não foi possível salvar a transação e o recibo enviado também não pôde ser removido: ${toErrorMessage(cleanupError)}`,
+              { cause: saveError },
+            );
+          }
+        }
+        throw saveError;
+      }
+
+      if (isEditing && currentReceipt && (uploadedReceipt || removeExistingReceipt)) {
+        try {
+          await deleteReceipt.execute(user.uid, currentReceipt.path);
+        } catch (cleanupError) {
+          Alert.alert(
+            'Transação salva',
+            `O recibo anterior não pôde ser removido do armazenamento: ${toErrorMessage(cleanupError)}`,
+          );
+        }
       }
 
       void Promise.all([refreshBalance(), refreshRecentTransactions()]);
@@ -246,9 +424,24 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
-          <Text style={styles.title}>
-            {isEditing ? 'Editar transação' : 'Nova transação'}
-          </Text>
+          <View style={styles.formHeader}>
+            <Text style={styles.title}>{isEditing ? 'Editar transação' : 'Nova transação'}</Text>
+            {isEditing ? (
+              <Pressable
+                accessibilityHint="Se houver alterações, você poderá descartá-las ou continuar editando."
+                accessibilityLabel="Cancelar edição"
+                accessibilityRole="button"
+                disabled={isSubmitting || isPickingReceipt}
+                onPress={requestCancelEditing}
+                style={styles.closeButton}>
+                <SymbolView
+                  name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                  size={20}
+                  tintColor={colors.text}
+                />
+              </Pressable>
+            ) : null}
+          </View>
 
           <TransactionFormField
             accessibilityLabel="Descrição da transação"
@@ -418,6 +611,147 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
             placeholder="R$ 0,00"
           />
 
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Recibo (opcional)</Text>
+            {currentReceipt && !removeExistingReceipt && !selectedReceipt ? (
+              <View style={styles.receiptCard}>
+                <Text style={styles.receiptText}>Recibo anexado</Text>
+                <View style={styles.receiptActions}>
+                  <Pressable
+                    accessibilityLabel="Abrir recibo anexado"
+                    accessibilityRole="link"
+                    onPress={() => void openCurrentReceipt()}
+                    style={[styles.receiptActionButton, styles.receiptOpenButton]}>
+                    <SymbolView
+                      name={{ ios: 'doc.text', android: 'description', web: 'description' }}
+                      size={18}
+                      tintColor={colors.primary}
+                    />
+                    <Text style={styles.receiptOpenText}>Abrir recibo</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isSubmitting || isPickingReceipt}
+                    onPress={() => {
+                      setSelectedReceipt(null);
+                      setRemoveExistingReceipt(true);
+                    }}
+                    style={[styles.receiptActionButton, styles.receiptRemoveButton]}>
+                    <SymbolView
+                      name={{
+                        ios: 'trash',
+                        android: 'delete_outline',
+                        web: 'delete_outline',
+                      }}
+                      size={18}
+                      tintColor={colors.error}
+                    />
+                    <Text style={styles.receiptRemoveText}>Remover recibo</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+            {removeExistingReceipt ? (
+              <View style={styles.receiptCard}>
+                <Text style={styles.receiptText}>O recibo será removido ao salvar.</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isSubmitting || isPickingReceipt}
+                  onPress={() => setRemoveExistingReceipt(false)}
+                  style={styles.receiptAction}>
+                  <Text style={styles.receiptActionText}>Manter recibo</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {selectedReceipt ? (
+              <View style={styles.receiptCard}>
+                <View style={styles.receiptSelectedHeader}>
+                  <SymbolView
+                    name={{ ios: 'doc.text', android: 'description', web: 'description' }}
+                    size={20}
+                    tintColor={colors.primary}
+                  />
+                  <View style={styles.receiptSelectedContent}>
+                    <Text style={styles.receiptText} numberOfLines={2}>
+                      {selectedReceipt.name}
+                    </Text>
+                    <View style={styles.receiptStatusRow}>
+                      <SymbolView
+                        name={
+                          currentReceipt
+                            ? {
+                                ios: 'arrow.2.squarepath',
+                                android: 'sync_alt',
+                                web: 'sync_alt',
+                              }
+                            : {
+                                ios: 'plus.circle',
+                                android: 'add_circle_outline',
+                                web: 'add_circle_outline',
+                              }
+                        }
+                        size={15}
+                        tintColor={colors.textSecondary}
+                      />
+                      <Text style={styles.receiptStatusText}>
+                        {currentReceipt
+                          ? 'Substituirá o recibo atual ao salvar'
+                          : 'Será anexado ao salvar'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                <Pressable
+                  accessibilityLabel={
+                    currentReceipt ? 'Cancelar substituição do recibo' : 'Remover anexo selecionado'
+                  }
+                  accessibilityRole="button"
+                  disabled={isSubmitting || isPickingReceipt}
+                  onPress={() => setSelectedReceipt(null)}
+                  style={styles.receiptCancelSelection}>
+                  <SymbolView
+                    name={{ ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' }}
+                    size={17}
+                    tintColor={colors.primary}
+                  />
+                  <Text style={styles.receiptActionText}>
+                    {currentReceipt ? 'Cancelar substituição' : 'Remover anexo selecionado'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+            <View style={styles.receiptActions}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSubmitting || isPickingReceipt}
+                onPress={() => void pickReceiptImage('camera')}
+                style={styles.receiptButton}>
+                <Text style={styles.receiptActionText}>Tirar foto</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSubmitting || isPickingReceipt}
+                onPress={() => void pickReceiptImage('library')}
+                style={styles.receiptButton}>
+                <Text style={styles.receiptActionText}>Escolher imagem</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSubmitting || isPickingReceipt}
+                onPress={() => void pickReceiptPdf()}
+                style={styles.receiptButton}>
+                <Text style={styles.receiptActionText}>Escolher PDF</Text>
+              </Pressable>
+            </View>
+            {isPickingReceipt ? <Text style={styles.dateHint}>Abrindo seletor...</Text> : null}
+            {receiptError ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {receiptError}
+              </Text>
+            ) : null}
+            <Text style={styles.dateHint}>PDF, JPEG ou PNG; até 10 MB.</Text>
+          </View>
+
           {submitError ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {submitError}
@@ -431,6 +765,35 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
           />
         </View>
       </ScrollView>
+      <Modal
+        accessibilityViewIsModal
+        animationType="fade"
+        onRequestClose={() => setCancelConfirmationVisible(false)}
+        transparent
+        visible={cancelConfirmationVisible}>
+        <View style={styles.cancelConfirmationOverlay}>
+          <View style={styles.cancelConfirmationDialog}>
+            <Text style={styles.cancelConfirmationTitle}>Descartar alterações?</Text>
+            <Text style={styles.cancelConfirmationMessage}>
+              As alterações não salvas serão perdidas.
+            </Text>
+            <View style={styles.cancelConfirmationActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setCancelConfirmationVisible(false)}
+                style={styles.cancelConfirmationButton}>
+                <Text style={styles.cancelConfirmationContinueText}>Continuar editando</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={cancelEditing}
+                style={styles.cancelConfirmationButton}>
+                <Text style={styles.cancelConfirmationDiscardText}>Descartar alterações</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -454,6 +817,17 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 21,
     fontWeight: '700',
+  },
+  formHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  closeButton: {
+    alignItems: 'center',
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
   },
   fieldGroup: {
     gap: 9,
@@ -513,6 +887,147 @@ const styles = StyleSheet.create({
   dateHint: {
     color: colors.textSecondary,
     fontSize: 12,
+  },
+  receiptActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  receiptButton: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 10,
+  },
+  receiptCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 10,
+    gap: 8,
+    padding: 12,
+  },
+  receiptSelectedHeader: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  receiptSelectedContent: {
+    flex: 1,
+    gap: 6,
+  },
+  receiptStatusRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+  },
+  receiptStatusText: {
+    color: colors.textSecondary,
+    flex: 1,
+    fontSize: 12,
+  },
+  receiptCancelSelection: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    gap: 6,
+    minHeight: 40,
+    paddingVertical: 4,
+  },
+  receiptActionButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexBasis: '45%',
+    flexDirection: 'row',
+    flexGrow: 1,
+    gap: 6,
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 10,
+  },
+  receiptOpenButton: {
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
+  },
+  receiptRemoveButton: {
+    backgroundColor: colors.surface,
+    borderColor: colors.error,
+  },
+  receiptOpenText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  receiptRemoveText: {
+    color: colors.error,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  receiptAction: {
+    alignSelf: 'flex-start',
+    paddingVertical: 4,
+  },
+  receiptActionText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  receiptText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  cancelConfirmationOverlay: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  cancelConfirmationDialog: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    elevation: 8,
+    gap: 12,
+    maxWidth: 420,
+    padding: 24,
+    width: '100%',
+  },
+  cancelConfirmationTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  cancelConfirmationMessage: {
+    color: colors.text,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  cancelConfirmationActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+    justifyContent: 'flex-end',
+    marginTop: 8,
+  },
+  cancelConfirmationButton: {
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 8,
+  },
+  cancelConfirmationContinueText: {
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  cancelConfirmationDiscardText: {
+    color: colors.error,
+    fontSize: 14,
+    fontWeight: '700',
   },
   status: {
     color: colors.textSecondary,

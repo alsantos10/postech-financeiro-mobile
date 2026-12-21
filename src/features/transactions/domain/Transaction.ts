@@ -64,6 +64,11 @@ export const TRANSACTION_CATEGORIES = {
 export type TransactionCategory =
   (typeof TRANSACTION_CATEGORIES)[keyof typeof TRANSACTION_CATEGORIES];
 
+export interface TransactionReceipt {
+  url: string;
+  path: string;
+}
+
 export function isTransactionCategory(value: unknown): value is TransactionCategory {
   return Object.values(TRANSACTION_CATEGORIES).some((category) => category === value);
 }

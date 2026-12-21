@@ -14,6 +14,7 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 - Home com saldo consolidado, opção para ocultar o valor e até cinco transações recentes agrupadas por mês.
 - Extrato completo com filtros por tipo, subtipo, operação, categoria e período, paginação por cursor e estados de carregamento, erro e lista vazia.
 - Criação, edição e exclusão de movimentações com direção derivada da operação, categorias fixas e valores em centavos; as datas aceitas abrangem hoje e os últimos 12 meses.
+- Recibos opcionais no formulário de transação: câmera, galeria ou PDF, limitados a 10 MB; recibos existentes podem ser abertos, substituídos ou removidos.
 - Área Estatísticas com gráficos de transferências por meio, investimentos por modalidade/operação, saídas por categoria e evolução mensal de entradas e saídas. Cada visão oferece períodos de 1, 3, 6 ou 12 meses e extrato paginado pertinente. Depósitos podem ser isolados pelo filtro de tipo em Transações; não há gráfico exclusivo para eles, e o gráfico mensal agrega todas as entradas.
 - Saldo e transações recentes são atualizados após alterações.
 
@@ -28,7 +29,7 @@ As features seguem camadas de domínio, aplicação, infraestrutura e apresenta�
 - `src/app/`: rotas Expo Router.
 - `src/app-tests/`: testes de apresentação fora da árvore de rotas do Expo Router.
 
-A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Busca textual no extrato, upload de recibos e a migração de investimentos, cartões, perfil e configurações permanecem pendentes.
+A separação das dependências de transações foi iniciada; a auditoria de todas as features e as etapas de cache, reatividade, performance e segurança da Fase 4 ainda estão em andamento. Busca textual no extrato e a migração de investimentos, cartões, perfil e configurações permanecem pendentes.
 
 ## Configuração do Firebase
 
@@ -112,10 +113,10 @@ Os testes de integração usam exclusivamente a Firebase Emulator Suite e o proj
 
 Pré-requisitos: dependências instaladas com `npm install` e JDK 25 ou superior (a Firebase CLI 16 requer Java 25). `npm run test:integration` inicia Auth, Firestore e Storage, executa as suítes e encerra os emuladores ao final.
 
-Portas locais: Auth `9099`, Firestore `8080` e Storage `9199`. O `.firebaserc` e os comandos de teste selecionam o projeto `demo-*`. As regras do Firestore restringem transações ao UID autenticado e validam campos, tipo/subtipo, direção do saldo, valor em centavos e datas. As restrições de tamanho e tipo de arquivo para recibos serão definidas junto com o fluxo de upload.
+Portas locais: Auth `9099`, Firestore `8080` e Storage `9199`. O `.firebaserc` e os comandos de teste selecionam o projeto `demo-*`. As regras do Firestore restringem transações ao UID autenticado e validam campos, tipo/subtipo, direção do saldo, valor em centavos e datas. As regras do Storage restringem recibos ao UID autenticado, aceitam PDF/JPEG/PNG e limitam cada arquivo a 10 MB; foram publicadas no projeto Firebase `postech-financeiro-mobile`. A validação com Storage Emulator permanece pendente.
 
 ## Dados e limitações conhecidas
 
 As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros por tipo, subtipo, operação, categoria e período. Os gráficos percorrem todas as páginas do período antes de agregar os dados; os extratos de cada visão mantêm paginação por cursor.
 
-Busca textual e upload de recibos ainda não estão implementados. A estratégia de cache/listeners, as medições de performance e a validação completa de segurança da Fase 4 também permanecem pendentes.
+Busca textual ainda não está implementada. A estratégia de cache/listeners, as medições de performance e a validação completa de segurança da Fase 4 também permanecem pendentes.

@@ -12,14 +12,26 @@ import {
 } from '@/features/transactions/application/TransactionActions';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
+import {
+  DeleteReceipt,
+  UploadReceipt,
+} from '@/features/transactions/application/ReceiptActions';
+import { FirebaseReceiptStorage } from '@/features/transactions/infrastructure/FirebaseReceiptStorage';
 import { transactionRepository } from '@/features/transactions/infrastructure/transactionRepositoryInstance';
 import { AuthProvider } from '@/shared/contexts/AuthContext';
 import { RecentTransactionsProvider } from '@/shared/contexts/RecentTransactionsContext';
+import { ReceiptActionsProvider } from '@/shared/contexts/ReceiptActionsContext';
 import { TransactionActionsProvider } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
+import { storage } from '@/shared/firebase/config';
 
 const authRepository = new FirebaseAuthRepository();
+const receiptStorage = new FirebaseReceiptStorage(storage);
 const listTransactions = new ListTransactions(transactionRepository);
+const receiptActions = {
+  deleteReceipt: new DeleteReceipt(receiptStorage),
+  uploadReceipt: new UploadReceipt(receiptStorage),
+};
 const transactionActions = {
   createTransaction: new CreateTransaction(transactionRepository),
   deleteTransaction: new DeleteTransaction(transactionRepository),
@@ -34,18 +46,20 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AuthProvider repository={authRepository}>
-        <TransactionActionsProvider actions={transactionActions}>
-          <RecentTransactionsProvider>
-            <ThemeProvider
-              value={{
-                ...DefaultTheme,
-                colors: { ...DefaultTheme.colors, background: colors.background },
-              }}>
-              <StatusBar style="dark" />
-              <Stack screenOptions={{ headerShown: false }} />
-            </ThemeProvider>
-          </RecentTransactionsProvider>
-        </TransactionActionsProvider>
+        <ReceiptActionsProvider actions={receiptActions}>
+          <TransactionActionsProvider actions={transactionActions}>
+            <RecentTransactionsProvider>
+              <ThemeProvider
+                value={{
+                  ...DefaultTheme,
+                  colors: { ...DefaultTheme.colors, background: colors.background },
+                }}>
+                <StatusBar style="dark" />
+                <Stack screenOptions={{ headerShown: false }} />
+              </ThemeProvider>
+            </RecentTransactionsProvider>
+          </TransactionActionsProvider>
+        </ReceiptActionsProvider>
       </AuthProvider>
     </GestureHandlerRootView>
   );

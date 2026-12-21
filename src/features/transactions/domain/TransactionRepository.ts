@@ -1,4 +1,4 @@
-import type { Transaction } from './Transaction';
+import type { Transaction, TransactionReceipt } from './Transaction';
 import type { TransactionFilters, TransactionCursor, TransactionPage } from './TransactionQuery';
 
 export interface TransactionInput {
@@ -6,6 +6,7 @@ export interface TransactionInput {
   subtype?: Transaction['subtype'];
   operation?: Transaction['operation'];
   category?: Transaction['category'];
+  receipt?: TransactionReceipt | null;
   amountCents: number;
   description: string;
 }

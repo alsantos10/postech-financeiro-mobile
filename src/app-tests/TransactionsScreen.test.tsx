@@ -8,6 +8,11 @@ import {
   GetTransactionBalance,
   UpdateTransaction,
 } from '@/features/transactions/application/TransactionActions';
+import {
+  DeleteReceipt,
+  UploadReceipt,
+  type ReceiptStorage,
+} from '@/features/transactions/application/ReceiptActions';
 import { GetTransactionAnalytics } from '@/features/transactions/application/GetTransactionAnalytics';
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import type { TransactionPage } from '@/features/transactions/domain/TransactionQuery';
@@ -18,6 +23,7 @@ import type {
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
+import { useReceiptActions } from '@/shared/contexts/ReceiptActionsContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import TransactionsScreen from '@/app/(app)/transactions';
 
@@ -49,6 +55,10 @@ jest.mock('@/shared/contexts/BalanceContext', () => ({
 
 jest.mock('@/shared/contexts/RecentTransactionsContext', () => ({
   useRecentTransactions: jest.fn(),
+}));
+
+jest.mock('@/shared/contexts/ReceiptActionsContext', () => ({
+  useReceiptActions: jest.fn(),
 }));
 
 jest.mock('@/shared/contexts/TransactionActionsContext', () => ({
@@ -86,6 +96,17 @@ describe('TransactionsScreen', () => {
       isLoading: false,
       error: null,
       refreshRecentTransactions: jest.fn(async () => {}),
+    });
+    const receiptStorage: jest.Mocked<ReceiptStorage> = {
+      upload: jest.fn().mockResolvedValue({
+        url: 'https://storage.example/receipt',
+        path: 'users/user-1/receipts/receipt.pdf',
+      }),
+      delete: jest.fn().mockResolvedValue(undefined),
+    };
+    jest.mocked(useReceiptActions).mockReturnValue({
+      deleteReceipt: new DeleteReceipt(receiptStorage),
+      uploadReceipt: new UploadReceipt(receiptStorage),
     });
 
     const repository: jest.Mocked<TransactionRepository> = {

@@ -33,6 +33,13 @@
           "imageWidth": 76
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Bytebank acessa suas imagens para anexar recibos às transações.",
+          "cameraPermission": "O Bytebank usa a câmera para fotografar recibos."
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "experiments": {

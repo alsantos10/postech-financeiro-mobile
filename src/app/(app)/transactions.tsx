@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   Modal,
   Pressable,
@@ -50,6 +51,7 @@ import { PrimaryButton } from '@/shared/components/PrimaryButton';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
+import { useReceiptActions } from '@/shared/contexts/ReceiptActionsContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
 
@@ -98,6 +100,7 @@ export default function TransactionsScreen() {
   const { user } = useAuth();
   const { refreshBalance } = useBalance();
   const { refreshRecentTransactions } = useRecentTransactions();
+  const { deleteReceipt } = useReceiptActions();
   const { deleteTransaction, listTransactions } = useTransactionActions();
   const { refresh } = useLocalSearchParams<{ refresh?: string }>();
   const [defaultDateRange] = useState(() => {
@@ -308,6 +311,16 @@ export default function TransactionsScreen() {
     setIsDeleting(true);
     try {
       await deleteTransaction.execute(user.uid, transactionPendingDelete.id);
+      if (transactionPendingDelete.receiptPath) {
+        try {
+          await deleteReceipt.execute(user.uid, transactionPendingDelete.receiptPath);
+        } catch (cleanupError) {
+          Alert.alert(
+            'Transação excluída',
+            `O recibo não pôde ser removido do armazenamento: ${toErrorMessage(cleanupError)}`,
+          );
+        }
+      }
       void Promise.all([refreshBalance(), refreshRecentTransactions()]);
       setRefreshVersion((version) => version + 1);
       setTransactionPendingDelete(null);

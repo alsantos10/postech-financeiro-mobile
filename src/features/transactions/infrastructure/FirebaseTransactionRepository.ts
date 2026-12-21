@@ -32,6 +32,7 @@ import {
   type Transaction,
   type TransactionDirection,
   type TransactionOperation,
+  type TransactionReceipt,
   type TransactionSubtype,
   type TransactionType,
 } from '../domain/Transaction';
@@ -147,6 +148,30 @@ function toFirestoreFields(transaction: TransactionInput, requireCategory: boole
   };
 }
 
+function getReceiptFields(
+  userId: string,
+  receipt: TransactionReceipt | null | undefined,
+) {
+  if (receipt === undefined) return {};
+  if (receipt === null) {
+    return { receiptUrl: deleteField(), receiptPath: deleteField() };
+  }
+  const receiptPrefix = `users/${userId}/receipts/`;
+  const receiptFileName = receipt.path.startsWith(receiptPrefix)
+    ? receipt.path.slice(receiptPrefix.length)
+    : '';
+  if (
+    !receipt.url.startsWith('https://') ||
+    !receiptFileName ||
+    receiptFileName.includes('/') ||
+    receiptFileName === '.' ||
+    receiptFileName === '..'
+  ) {
+    throw new Error('Os dados do recibo são inválidos.');
+  }
+  return { receiptUrl: receipt.url, receiptPath: receipt.path };
+}
+
 function parseDirection(value: unknown): TransactionDirection {
   if (value === 'inflow' || value === 'income') return 'inflow';
   if (value === 'outflow' || value === 'expense') return 'outflow';
@@ -223,6 +248,17 @@ export function mapTransactionDocument(
   if (
     (data.receiptUrl !== undefined && typeof data.receiptUrl !== 'string') ||
     (data.receiptPath !== undefined && typeof data.receiptPath !== 'string')
+  ) {
+    throw new Error(`Recibo inválido para a transação ${id}.`);
+  }
+  if ((data.receiptUrl === undefined) !== (data.receiptPath === undefined)) {
+    throw new Error(`Recibo incompleto para a transação ${id}.`);
+  }
+  if (
+    typeof data.receiptUrl === 'string' &&
+    (!data.receiptUrl.startsWith('https://') ||
+      typeof data.receiptPath !== 'string' ||
+      !/^users\/[^/]+\/receipts\/[^/]+$/.test(data.receiptPath))
   ) {
     throw new Error(`Recibo inválido para a transação ${id}.`);
   }
@@ -324,6 +360,7 @@ export class FirebaseTransactionRepository implements TransactionRepository {
     const transactionCollection = collection(this.firestore, 'users', userId, 'transactions');
     const reference = await addDoc(transactionCollection, {
       ...toFirestoreFields(transaction, true),
+      ...getReceiptFields(userId, transaction.receipt),
       transactionDate:
         transactionDate.kind === 'today'
           ? serverTimestamp()
@@ -342,6 +379,7 @@ export class FirebaseTransactionRepository implements TransactionRepository {
     const fields = toFirestoreFields(transaction, false);
     await updateDoc(reference, {
       ...fields,
+      ...getReceiptFields(userId, transaction.receipt),
       ...(!isCategoryRequired(transaction.type, transaction.operation)
         ? { category: deleteField() }
         : {}),

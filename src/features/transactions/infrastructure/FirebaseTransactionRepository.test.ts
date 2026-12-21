@@ -40,6 +40,15 @@ describe('mapTransactionDocument', () => {
     ).toThrow('Valor inválido');
   });
 
+  it('rejects documents containing only part of the receipt metadata', () => {
+    expect(() =>
+      mapTransactionDocument('tx-1', {
+        ...validDocument,
+        receiptUrl: 'https://storage.example/receipt',
+      }),
+    ).toThrow('Recibo incompleto');
+  });
+
   it('rejects subtypes that do not belong to the transaction type', () => {
     expect(() =>
       mapTransactionDocument('tx-1', { ...validDocument, subtype: 'PIX' }),
