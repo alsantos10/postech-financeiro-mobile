@@ -2,10 +2,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 
 import type { Transaction } from '@/features/transactions/domain/Transaction';
+import type { ListTransactionsInput } from '@/features/transactions/application/ListTransactions';
+import { getTransactionDateBounds } from '@/features/transactions/domain/transactionDates';
+import type { TransactionPage } from '@/features/transactions/domain/TransactionQuery';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
 import HomeScreen from '@/app/(app)/index';
+
+const mockPrefetch = jest.fn<Promise<TransactionPage>, [ListTransactionsInput]>();
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -31,6 +36,10 @@ jest.mock('@/shared/contexts/RecentTransactionsContext', () => ({
   useRecentTransactions: jest.fn(),
 }));
 
+jest.mock('@/shared/contexts/TransactionActionsContext', () => ({
+  useTransactionActions: () => ({ listTransactions: { execute: mockPrefetch } }),
+}));
+
 const recentTransactions: Transaction[] = [
   {
     id: 'transaction-1',
@@ -49,6 +58,8 @@ describe('HomeScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrefetch.mockReset();
+    mockPrefetch.mockResolvedValue({ items: [], nextCursor: null });
     jest.mocked(useAuth).mockReturnValue({
       user: { uid: 'user-1', email: 'user@example.com', displayName: 'Ana Teste' },
       status: 'authenticated',
@@ -86,6 +97,32 @@ describe('HomeScreen', () => {
 
     fireEvent.press(screen.getByRole('button', { name: 'Ver todas' }));
     expect(router.push).toHaveBeenCalledWith('/(app)/transactions');
+  });
+
+  it('prefetches the default statement only when the user shows navigation intent', async () => {
+    await render(<HomeScreen />);
+    expect(mockPrefetch).not.toHaveBeenCalled();
+
+    await fireEvent(screen.getByRole('button', { name: 'Ver todas' }), 'hoverIn');
+    const { minimumDate, maximumDate } = getTransactionDateBounds();
+    expect(mockPrefetch).toHaveBeenCalledWith({
+      userId: 'user-1',
+      filters: { fromDate: minimumDate, toDate: maximumDate },
+      pageSize: 20,
+    });
+    await fireEvent(screen.getByRole('button', { name: 'Ver todas' }), 'pressIn');
+    expect(mockPrefetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a prefetch failure without preventing navigation', async () => {
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockPrefetch.mockRejectedValueOnce(new Error('network error'));
+    await render(<HomeScreen />);
+    await fireEvent(screen.getByRole('button', { name: 'Ver todas' }), 'pressIn');
+    await waitFor(() => expect(warning).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver todas' }));
+    expect(router.push).toHaveBeenCalledWith('/(app)/transactions');
+    warning.mockRestore();
   });
 
   it('refreshes both home datasets from either control and shows their update times', async () => {

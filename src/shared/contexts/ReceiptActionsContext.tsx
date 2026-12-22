@@ -2,11 +2,13 @@ import { createContext, useContext, type ReactNode } from 'react';
 
 import {
   DeleteReceipt,
+  DownloadReceipt,
   UploadReceipt,
 } from '@/features/transactions/application/ReceiptActions';
 
 export interface ReceiptActions {
   deleteReceipt: DeleteReceipt;
+  downloadReceipt: DownloadReceipt;
   uploadReceipt: UploadReceipt;
 }
 

@@ -38,7 +38,6 @@ describe('FirebaseTransactionRepository receipt fields', () => {
 
   it('persists receipt metadata on create and replacement', async () => {
     const receipt = {
-      url: 'https://storage.example/receipt',
       path: 'users/user-1/receipts/receipt.pdf',
     };
 
@@ -52,8 +51,9 @@ describe('FirebaseTransactionRepository receipt fields', () => {
     });
     expect(addDoc).toHaveBeenCalledWith(
       collectionReference,
-      expect.objectContaining({ receiptUrl: receipt.url, receiptPath: receipt.path }),
+      expect.objectContaining({ receiptPath: receipt.path }),
     );
+    expect(jest.mocked(addDoc).mock.calls[0][1]).not.toHaveProperty('receiptUrl');
 
     await repository.update('user-1', 'tx-1', {
       type: 'payment',
@@ -64,7 +64,7 @@ describe('FirebaseTransactionRepository receipt fields', () => {
     });
     expect(updateDoc).toHaveBeenCalledWith(
       documentReference,
-      expect.objectContaining({ receiptUrl: receipt.url, receiptPath: receipt.path }),
+      expect.objectContaining({ receiptUrl: 'delete-field', receiptPath: receipt.path }),
     );
   });
 
@@ -98,7 +98,6 @@ describe('FirebaseTransactionRepository receipt fields', () => {
         description: 'Almoço',
         transactionDate: new Date(),
         receipt: {
-          url: 'https://storage.example/receipt',
           path: 'users/user-2/receipts/receipt.pdf',
         },
       }),

@@ -26,6 +26,11 @@ function getListCacheKey(query: ListTransactionsQuery): string {
 }
 
 export class CachedTransactionRepository implements TransactionRepository {
+  private readonly pendingLists = new Map<
+    string,
+    { generation: number; promise: Promise<TransactionPage> }
+  >();
+
   constructor(
     private readonly repository: TransactionRepository,
     private readonly cache: TransactionDataCache,
@@ -50,11 +55,22 @@ export class CachedTransactionRepository implements TransactionRepository {
     if (cached) return cached.value;
 
     const generation = this.cache.getGeneration();
-    const page = await this.repository.list(query);
-    if (generation === this.cache.getGeneration()) {
-      this.cache.set(key, query.userId, 'transactions', page);
+    const pending = this.pendingLists.get(key);
+    if (pending?.generation === generation) return pending.promise;
+
+    const promise = this.repository.list(query);
+    this.pendingLists.set(key, { generation, promise });
+    try {
+      const page = await promise;
+      if (generation === this.cache.getGeneration()) {
+        this.cache.set(key, query.userId, 'transactions', page);
+      }
+      return page;
+    } finally {
+      if (this.pendingLists.get(key)?.promise === promise) {
+        this.pendingLists.delete(key);
+      }
     }
-    return page;
   }
 
   async getById(userId: string, transactionId: string): Promise<Transaction | null> {

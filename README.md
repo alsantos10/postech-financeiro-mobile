@@ -10,7 +10,7 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 
 ## Funcionalidades atuais
 
-- Autenticação Firebase por e-mail e senha, cadastro, recuperação de senha e sessão persistida com AsyncStorage.
+- Autenticação Firebase por e-mail e senha, cadastro, recuperação de senha e sessão persistida: AsyncStorage no Android e persistência do navegador no web.
 - Home com saldo consolidado, opção para ocultar o valor, até cinco transações recentes agrupadas por mês e atualização manual.
 - Extrato completo com filtros por tipo, subtipo, operação, categoria e período, paginação por cursor, atualização manual e horário da última atualização.
 - Criação, edição e exclusão de movimentações com direção derivada da operação, categorias fixas e valores em centavos; as datas aceitas abrangem hoje e os últimos 12 meses.
@@ -33,7 +33,11 @@ As features seguem camadas de domínio, aplicação, infraestrutura e apresenta�
 
 A camada de repositório de transações usa cache em memória por usuário, com validade de 30 segundos. Leituras com falha não são cacheadas; alterações bem-sucedidas invalidam os dados e logout limpa o cache daquele usuário. Na Home, os controles de atualização junto ao saldo e às transações recentes chamam a mesma rotina, que atualiza ambos os conjuntos ignorando o cache. Home, extrato, Estatísticas e Investimentos exibem o horário da última atualização; o cache não oferece persistência offline. As demais etapas de reatividade, performance e segurança da Fase 4 ainda estão em andamento. Cartões e Configurações ficam fora do escopo desta entrega e podem ser reavaliados depois: no web, Cartões exibe exemplos sem ações integradas, e Configurações contém apenas texto informativo.
 
+No web, o Expo Router do SDK 58 utiliza carregamento assíncrono de rotas por padrão. Conforme a [documentação do Expo](https://docs.expo.dev/router/web/async-routes/), essa divisão está habilitada por padrão no web em desenvolvimento e produção; no nativo, as rotas assíncronas são experimentais, exigem ativação explícita e não se aplicam a builds de produção. O projeto não ativa essa opção no Android nem afirma redução do bundle nativo.
+
 Enquanto a Home está em foco e o app está em primeiro plano, uma assinatura Firestore observa apenas as cinco transações mais recentes do usuário. Mudanças confirmadas nessa seleção, inclusive por outro dispositivo, invalidam o cache e recarregam as recentes e o saldo agregado. A assinatura é encerrada ao sair da Home, colocar o app em segundo plano ou trocar de usuário; falhas de sincronização são informadas na Home. Ao retornar, os dados são consultados novamente. Alterações externas em transações mais antigas podem não ser detectadas: use a atualização manual para conferir o saldo e as demais telas. A assinatura limitada e as consultas de saldo e lista geram leituras Firestore; seu custo e desempenho ainda precisam ser medidos.
+
+Ao apontar para “Ver todas” ou iniciar o toque, a Home pré-carrega a primeira página do extrato com o filtro padrão. A navegação aproveita a consulta já concluída ou em andamento, respeitando a invalidação do cache; não há pré-carregamento ao apenas abrir a Home. Apontar para o botão sem navegar ainda pode gerar leituras Firestore. Se o pré-carregamento falhar, a falha é registrada e o extrato mantém seus estados de erro e nova tentativa.
 
 ## Configuração do Firebase
 
@@ -53,13 +57,16 @@ Enquanto a Home está em foco e o app está em primeiro plano, uma assinatura Fi
 
 2. Preencha as variáveis `EXPO_PUBLIC_FIREBASE_*` com a configuração do app web Firebase associado ao projeto.
 3. No Firebase Console, habilite o provedor de e-mail/senha em Authentication e crie o banco Firestore.
-4. Antes de usar dados financeiros no projeto, publique as regras e índices do Firestore:
+4. Antes de usar dados financeiros no projeto, publique as regras e índices do Firestore e as regras do Storage:
 
    ```bash
    npx firebase deploy --only firestore:rules,firestore:indexes --project SEU_PROJECT_ID
+   npx firebase deploy --only storage --project SEU_PROJECT_ID
    ```
 
 `.env.local` é ignorado pelo Git. Não o inclua no repositório. As variáveis `EXPO_PUBLIC_*` são incluídas no bundle do cliente; a API key de configuração Firebase não é um segredo e deve ter as restrições de API adequadas. Nunca coloque credenciais administrativas ou service accounts no app.
+
+Para abrir recibos no navegador, configure no bucket o [CORS para as origens web necessárias](https://firebase.google.com/docs/storage/web/download-files#cors_configuration). A configuração CORS do projeto de desenvolvimento permite `GET` de `http://localhost:8081`; ela não é aplicada automaticamente ao criar outro projeto. Ao atualizar CORS, preserve eventuais regras existentes.
 
 ## Executar
 
@@ -99,28 +106,71 @@ npx tsc --noEmit
 npm run lint
 ```
 
-Os testes unitários e de UI não inicializam nem acessam o Firebase. Para executar os testes de integração e regras:
-
-```bash
-npm run test:integration
-```
-
-Para executar testes unitários/UI e integração em sequência:
-
-```bash
-npm run test:all
-```
-
-Os testes de integração usam exclusivamente a Firebase Emulator Suite e o projeto local `demo-postech-financeiro-mobile`, sem carregar `.env.local` nem acessar o projeto Firebase real.
+Os testes unitários e de UI não inicializam nem acessam o Firebase. A configuração e os testes de integração com a Firebase Emulator Suite estão em preparação e ainda não fazem parte desta versão do repositório.
 
 ## Firebase Emulator Suite
 
-Pré-requisitos: dependências instaladas com `npm install` e JDK 25 ou superior (a Firebase CLI 16 requer Java 25). `npm run test:integration` inicia Auth, Firestore e Storage, executa as suítes e encerra os emuladores ao final.
+As regras versionadas do Firestore restringem transações ao UID autenticado e validam campos, tipo/subtipo, direção do saldo, valor em centavos e datas. As regras do Storage restringem operações autenticadas aos recibos do usuário, aceitam PDF/JPEG/PNG e limitam cada arquivo a 10 MB; foram publicadas no projeto Firebase `postech-financeiro-mobile`. O acesso por links de download tem a limitação descrita abaixo. A configuração e a validação de Auth, Firestore e Storage no Emulator Suite permanecem pendentes.
 
-Portas locais: Auth `9099`, Firestore `8080` e Storage `9199`. O `.firebaserc` e os comandos de teste selecionam o projeto `demo-*`. As regras do Firestore restringem transações ao UID autenticado e validam campos, tipo/subtipo, direção do saldo, valor em centavos e datas. As regras do Storage restringem recibos ao UID autenticado, aceitam PDF/JPEG/PNG e limitam cada arquivo a 10 MB; foram publicadas no projeto Firebase `postech-financeiro-mobile`. A validação com Storage Emulator permanece pendente.
+## Segurança e limitações
+
+- O Firebase Auth gerencia a autenticação. No Android, a sessão é persistida pelo SDK usando AsyncStorage, que [não é criptografado por padrão](https://reactnative.dev/docs/security#async-storage); avaliar armazenamento seguro antes de uso com dados reais. No web, a persistência padrão do Firebase Auth mantém a sessão após fechar o navegador, salvo logout.
+- A configuração `EXPO_PUBLIC_*` é incorporada ao aplicativo e não deve conter segredos de servidor. A chave de configuração Firebase identifica o projeto; a autorização depende das regras e dos controles do Firebase, não do sigilo dessa chave.
+- As regras versionadas verificam o usuário nas operações sobre transações e recibos. Elas ainda precisam ser validadas no Emulator Suite; a revisão de segurança não está concluída.
+- Novos recibos salvam apenas o caminho no Storage. Para abrir recibos novos ou antigos, o app usa o SDK Firebase para buscar os dados com a sessão autenticada e as regras do Storage, sem usar a URL de download. O web requer [CORS no bucket](https://firebase.google.com/docs/storage/web/download-files#cors_configuration): foi configurado acesso `GET` para `http://localhost:8081`, e outras origens precisam ser adicionadas antes de usar a aplicação nelas.
+- Em um teste de leitura no web em `http://localhost:8081`, um recibo existente foi obtido por requisição autenticada, sem token na URL, e aberto em uma janela com URL local `blob:`. Esse teste não altera os dados nem substitui a validação das regras no Emulator Suite.
+- Em testes no emulador Android 17 (API 37), com Expo Go 58.0.7, recibos existentes em JPEG e PNG foram abertos no Google Fotos e um PDF no visualizador do Google Drive, por URIs locais do provedor de arquivos do Expo. As transações foram fechadas sem salvar alterações.
+- URLs de download já emitidas continuam válidas até serem revogadas ou os arquivos removidos: quem possuir o link pode acessar o arquivo enquanto ele permanecer válido, mesmo sem a sessão do proprietário. A mudança no aplicativo não revoga links nem remove automaticamente URLs antigas dos registros, nem impede que URLs sejam obtidas posteriormente por usuários autorizados. As regras do Storage, sozinhas, não tornam esses links privados.
+- No Android, a visualização cria uma cópia no cache local e pode entregá-la a um aplicativo externo. A cópia não é apagada imediatamente, pois o visualizador pode ainda estar usando o arquivo; o sistema pode removê-la posteriormente. Não há garantia de criptografia ou remoção imediata dessas cópias.
+- A aplicação usa Firebase/Google Cloud, que documenta proteção dos dados [em trânsito](https://cloud.google.com/docs/security/encryption-in-transit) e [em repouso](https://cloud.google.com/security/encryption/default-encryption). Esses controles são gerenciados pelo provedor e não equivalem a criptografia ponta a ponta nem comprovam criptografia do armazenamento local.
+
+As regras ainda precisam de validação no Emulator Suite. O armazenamento seguro da sessão e a interpretação do requisito de criptografia devem ser avaliados antes de uma implantação com dados financeiros reais.
+
+## Medição inicial de performance
+
+Em 21/12/2026, foi medida a versão `4c62d4b` no web, em modo de desenvolvimento: Windows, navegador integrado ao VS Code (Electron 43/Chromium 150), Expo 58.1.4, Node 24.22.0 e Metro local na porta 8081. A sessão já estava autenticada no Firebase de desenvolvimento; foram realizadas apenas leituras dos dados existentes. A rede e a carga da máquina não foram controladas.
+
+Após uma execução de aquecimento descartada, foram feitas cinco medições automatizadas com Playwright:
+
+- **Home:** tempo desde a navegação/recarregamento até os dois horários de atualização e os controles de atualização estarem visíveis. Cada recarregamento reinicia o cache em memória do aplicativo; caches do navegador e do Firebase não foram isolados.
+- **Extrato:** tempo desde o início do clique em “Ver todas” até “Movimentações”, seu horário de atualização e o controle de atualização estarem visíveis. O filtro padrão e uma página de até 20 transações foram usados. A medição inclui a comunicação com a automação.
+
+| Execução | Home (ms) | Home → extrato (ms) |
+|---|---:|---:|
+| 1 | 4288 | 764 |
+| 2 | 3172 | 620 |
+| 3 | 3204 | 762 |
+| 4 | 4604 | 626 |
+| 5 | 3919 | 679 |
+| **Mediana** | **3919** | **679** |
+
+Na versão `4c62d4b`, o teste unitário do cache passou com seis casos (`npx jest src/features/transactions/infrastructure/CachedTransactionRepository.test.ts --runInBand`), usando um repositório simulado; ele verifica reutilização e invalidação, não tempos de rede ou leituras faturadas.
+
+### Carregamento assíncrono de rota no web
+
+Em uma observação no mesmo ambiente web de desenvolvimento, a ferramenta de recursos do navegador não registrou uma requisição para `statistics.bundle` enquanto a Home estava aberta. Ao acessar Estatísticas, registrou uma requisição desse recurso; ao voltar à Home e acessar Estatísticas novamente, o total permaneceu em uma requisição na mesma navegação. O recurso registrado tinha 748.311 bytes codificados e levou 1.339 ms nessa primeira requisição local.
+
+Esta observação confirma o carregamento separado da rota nesse teste de desenvolvimento; não mede a redução do bundle inicial, não demonstra o tamanho em produção e não se aplica automaticamente ao Android. O tempo inclui o comportamento do Metro local e não representa uma mediana.
+
+### Comparação do pré-carregamento
+
+No mesmo ambiente, após a Home carregar, o cursor permaneceu 500 ms sobre “Ver todas” antes de clicar; foram realizadas cinco medições para cada versão. A versão anterior é `4c62d4b`; a posterior inclui o pré-carregamento descrito acima. O tempo vai do início do clique até o extrato e seu horário estarem visíveis, incluindo a comunicação com a automação.
+
+| Execução | Antes (ms) | Com pré-carregamento (ms) |
+|---|---:|---:|
+| 1 | 627 | 401 |
+| 2 | 591 | 418 |
+| 3 | 615 | 405 |
+| 4 | 630 | 416 |
+| 5 | 629 | 392 |
+| **Mediana** | **627** | **405** |
+
+Nesse cenário específico, a mediana observada foi 222 ms menor. O tempo de espera antes do clique não integra o tempo medido, e a rede e a carga da máquina não foram controladas; o resultado não garante o mesmo ganho em outras condições ou no toque.
+
+Esses resultados são exploratórios no ambiente web, não uma medição de build de produção ou Android. Não foram medidos o custo de leituras Firestore, cache quente versus frio, latência entre dispositivos ou ganhos de pré-carregamento em outros cenários. Os tempos podem variar conforme rede, dados, caches e carga da máquina.
 
 ## Dados e limitações conhecidas
 
 As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros por tipo, subtipo, operação, categoria e período. Os gráficos percorrem todas as páginas do período antes de agregar os dados; os extratos de cada visão mantêm paginação por cursor.
 
-O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. A assinatura em tempo real limita-se às transações recentes na Home; alterações externas em registros antigos podem exigir atualização manual. Pré-carregamento, medições de performance e a validação completa de segurança da Fase 4 permanecem pendentes.
+O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. A assinatura em tempo real limita-se às transações recentes na Home; alterações externas em registros antigos podem exigir atualização manual. O pré-carregamento é restrito ao acesso ao extrato pela Home. Medições adicionais de performance e a validação completa de segurança da Fase 4 permanecem pendentes.

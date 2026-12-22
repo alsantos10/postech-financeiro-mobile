@@ -1,5 +1,6 @@
 import {
   DeleteReceipt,
+  DownloadReceipt,
   MAX_RECEIPT_SIZE_BYTES,
   normalizeReceiptFile,
   UploadReceipt,
@@ -16,8 +17,11 @@ const validFile = {
 describe('ReceiptActions', () => {
   const storage: jest.Mocked<ReceiptStorage> = {
     upload: jest.fn().mockResolvedValue({
-      url: 'https://storage.example/receipt',
       path: 'users/user-1/receipts/receipt.pdf',
+    }),
+    download: jest.fn().mockResolvedValue({
+      bytes: new ArrayBuffer(1),
+      mimeType: 'application/pdf',
     }),
     delete: jest.fn().mockResolvedValue(undefined),
   };
@@ -55,15 +59,24 @@ describe('ReceiptActions', () => {
     const uploadReceipt = new UploadReceipt(storage);
 
     await expect(uploadReceipt.execute('user-1', validFile)).resolves.toEqual({
-      url: 'https://storage.example/receipt',
       path: 'users/user-1/receipts/receipt.pdf',
     });
+
     expect(storage.upload).toHaveBeenCalledWith(
       'user-1',
       expect.objectContaining({ mimeType: 'application/pdf' }),
     );
     await expect(uploadReceipt.execute('', validFile)).rejects.toThrow('usuário é obrigatório');
     expect(storage.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads only receipts belonging to the authenticated user', async () => {
+    const downloadReceipt = new DownloadReceipt(storage);
+    await downloadReceipt.execute('user-1', 'users/user-1/receipts/receipt.pdf');
+    await expect(
+      downloadReceipt.execute('user-1', 'users/user-2/receipts/receipt.pdf'),
+    ).rejects.toThrow('não pertence');
+    expect(storage.download).toHaveBeenCalledTimes(1);
   });
 
   it('deletes only receipts inside the authenticated user folder', async () => {

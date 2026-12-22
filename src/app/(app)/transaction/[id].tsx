@@ -8,7 +8,6 @@ import { createElement, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
   Alert,
-  Linking,
   Modal,
   Pressable,
   Platform,
@@ -35,6 +34,7 @@ import {
   type ReceiptFile,
   type StoredReceipt,
 } from '@/features/transactions/application/ReceiptActions';
+import { openReceiptFile } from '@/features/transactions/presentation/openReceiptFile';
 import {
   INVESTMENT_OPERATION_OPTIONS,
   TRANSACTION_CATEGORY_OPTIONS,
@@ -90,7 +90,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
   const { user } = useAuth();
   const { refreshBalance } = useBalance();
   const { refreshRecentTransactions } = useRecentTransactions();
-  const { deleteReceipt, uploadReceipt } = useReceiptActions();
+  const { deleteReceipt, downloadReceipt, uploadReceipt } = useReceiptActions();
   const { createTransaction, getTransaction, updateTransaction } = useTransactionActions();
   const isEditing = id !== 'new';
   const [initialTransactionDate] = useState(() => startOfTransactionDay(new Date()));
@@ -106,6 +106,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptFile | null>(null);
   const [removeExistingReceipt, setRemoveExistingReceipt] = useState(false);
   const [isPickingReceipt, setIsPickingReceipt] = useState(false);
+  const [isOpeningReceipt, setIsOpeningReceipt] = useState(false);
   const [cancelConfirmationVisible, setCancelConfirmationVisible] = useState(false);
   const loadKey = JSON.stringify([user?.uid, id]);
   const loadState = loadedTransaction?.key === loadKey ? loadedTransaction : null;
@@ -184,11 +185,8 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
   }, [getTransaction, id, isEditing, loadKey, reset, user?.uid]);
 
   const currentReceipt =
-    loadState?.transaction?.receiptUrl && loadState.transaction.receiptPath
-      ? {
-          url: loadState.transaction.receiptUrl,
-          path: loadState.transaction.receiptPath,
-        }
+    loadState?.transaction?.receiptPath
+      ? { path: loadState.transaction.receiptPath }
       : null;
   const hasUnsavedChanges =
     isDirty ||
@@ -287,11 +285,15 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
   };
 
   const openCurrentReceipt = async () => {
-    if (!currentReceipt) return;
+    if (!currentReceipt || !user?.uid || isOpeningReceipt) return;
+    setIsOpeningReceipt(true);
+    setReceiptError(null);
     try {
-      await Linking.openURL(currentReceipt.url);
+      await openReceiptFile(() => downloadReceipt.execute(user.uid, currentReceipt.path));
     } catch (error) {
       setReceiptError(toErrorMessage(error));
+    } finally {
+      setIsOpeningReceipt(false);
     }
   };
 
@@ -662,6 +664,7 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
                   <Pressable
                     accessibilityLabel="Abrir recibo anexado"
                     accessibilityRole="link"
+                    disabled={isOpeningReceipt}
                     onPress={() => void openCurrentReceipt()}
                     style={[styles.receiptActionButton, styles.receiptOpenButton]}>
                     <SymbolView
@@ -669,7 +672,9 @@ function TransactionFormContent({ formKey, id }: { formKey: string; id: string }
                       size={18}
                       tintColor={colors.primary}
                     />
-                    <Text style={styles.receiptOpenText}>Abrir recibo</Text>
+                    <Text style={styles.receiptOpenText}>
+                      {isOpeningReceipt ? 'Abrindo recibo...' : 'Abrir recibo'}
+                    </Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"

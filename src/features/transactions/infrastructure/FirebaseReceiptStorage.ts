@@ -1,6 +1,7 @@
 import {
   deleteObject,
-  getDownloadURL,
+  getBytes,
+  getMetadata,
   ref,
   uploadBytes,
   type FirebaseStorage,
@@ -8,8 +9,10 @@ import {
 
 import {
   isReceiptPathForUser,
+  isReceiptContentType,
   MAX_RECEIPT_SIZE_BYTES,
   type NormalizedReceiptFile,
+  type ReceiptContent,
   type ReceiptStorage,
   type StoredReceipt,
 } from '../application/ReceiptActions';
@@ -30,7 +33,9 @@ function isObjectNotFound(error: unknown): boolean {
 }
 
 export class FirebaseReceiptStorage implements ReceiptStorage {
-  constructor(private readonly storage: FirebaseStorage) {}
+  constructor(private readonly storage: FirebaseStorage) {
+    this.storage.maxOperationRetryTime = 15_000;
+  }
 
   async upload(userId: string, file: NormalizedReceiptFile): Promise<StoredReceipt> {
     const response = await fetch(file.uri);
@@ -47,22 +52,27 @@ export class FirebaseReceiptStorage implements ReceiptStorage {
 
     const fileReference = ref(this.storage, receiptPath(userId, file.name));
     const snapshot = await uploadBytes(fileReference, blob, { contentType: file.mimeType });
-    try {
-      return {
-        url: await getDownloadURL(snapshot.ref),
-        path: snapshot.ref.fullPath,
-      };
-    } catch (error) {
-      try {
-        await deleteObject(snapshot.ref);
-      } catch (cleanupError) {
-        throw new Error(
-          `O arquivo foi enviado, mas não foi possível obter seu link nem removê-lo: ${String(cleanupError)}`,
-          { cause: error },
-        );
-      }
-      throw error;
+    return { path: snapshot.ref.fullPath };
+  }
+
+  async download(userId: string, path: string): Promise<ReceiptContent> {
+    if (!isReceiptPathForUser(userId, path)) {
+      throw new Error('O caminho do recibo não pertence ao usuário autenticado.');
     }
+
+    const fileReference = ref(this.storage, path);
+    const metadata = await getMetadata(fileReference);
+    if (!isReceiptContentType(metadata.contentType)) {
+      throw new Error('O formato do recibo armazenado não é suportado.');
+    }
+    if (metadata.size <= 0 || metadata.size > MAX_RECEIPT_SIZE_BYTES) {
+      throw new Error('O tamanho do recibo armazenado é inválido.');
+    }
+    const bytes = await getBytes(fileReference, MAX_RECEIPT_SIZE_BYTES + 1);
+    if (bytes.byteLength !== metadata.size) {
+      throw new Error('Não foi possível carregar o recibo completo.');
+    }
+    return { bytes, mimeType: metadata.contentType };
   }
 
   async delete(userId: string, path: string): Promise<void> {

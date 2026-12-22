@@ -14,7 +14,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   type Transaction,
 } from '@/features/transactions/domain/Transaction';
-import { formatTransactionDate } from '@/features/transactions/domain/transactionDates';
+import {
+  formatTransactionDate,
+  getTransactionDateBounds,
+} from '@/features/transactions/domain/transactionDates';
+import { DEFAULT_TRANSACTION_PAGE_SIZE } from '@/features/transactions/domain/TransactionQuery';
 import { groupTransactionsByMonth } from '@/features/transactions/presentation/groupTransactionsByMonth';
 import {
   TRANSACTION_CATEGORY_LABELS,
@@ -25,6 +29,7 @@ import { RecentTransactionsSync } from '@/shared/components/RecentTransactionsSy
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useBalance } from '@/shared/contexts/BalanceContext';
 import { useRecentTransactions } from '@/shared/contexts/RecentTransactionsContext';
+import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { colors } from '@/shared/theme/colors';
 
 function formatCurrency(amountCents: number): string {
@@ -61,6 +66,7 @@ function getTransactionDetails(transaction: Transaction): string {
 
 export default function HomeScreen() {
   const { user } = useAuth();
+  const { listTransactions } = useTransactionActions();
   const {
     balanceCents,
     error,
@@ -89,6 +95,18 @@ export default function HomeScreen() {
     } finally {
       setIsRefreshing(false);
     }
+  };
+
+  const prefetchStatement = () => {
+    if (!user?.uid) return;
+    const { minimumDate, maximumDate } = getTransactionDateBounds();
+    void listTransactions.execute({
+      userId: user.uid,
+      filters: { fromDate: minimumDate, toDate: maximumDate },
+      pageSize: DEFAULT_TRANSACTION_PAGE_SIZE,
+    }).catch(() => {
+      console.warn('Não foi possível pré-carregar o extrato; tente novamente ao abri-lo.');
+    });
   };
 
   return (
@@ -233,6 +251,8 @@ export default function HomeScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
+                onHoverIn={prefetchStatement}
+                onPressIn={prefetchStatement}
                 onPress={() => router.push('/(app)/transactions')}
                 style={styles.viewAllButton}>
                 <Text style={styles.viewAllText}>Ver todas</Text>

@@ -65,7 +65,6 @@ export type TransactionCategory =
   (typeof TRANSACTION_CATEGORIES)[keyof typeof TRANSACTION_CATEGORIES];
 
 export interface TransactionReceipt {
-  url: string;
   path: string;
 }
 

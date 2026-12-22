@@ -1,6 +1,7 @@
 import {
   deleteObject,
-  getDownloadURL,
+  getBytes,
+  getMetadata,
   ref,
   uploadBytes,
   type FirebaseStorage,
@@ -13,7 +14,8 @@ const originalFetch = global.fetch;
 
 jest.mock('firebase/storage', () => ({
   deleteObject: jest.fn(),
-  getDownloadURL: jest.fn(),
+  getBytes: jest.fn(),
+  getMetadata: jest.fn(),
   ref: jest.fn(),
   uploadBytes: jest.fn(),
 }));
@@ -39,7 +41,11 @@ describe('FirebaseReceiptStorage', () => {
     jest.mocked(uploadBytes).mockResolvedValue({ ref: fileReference } as Awaited<
       ReturnType<typeof uploadBytes>
     >);
-    jest.mocked(getDownloadURL).mockResolvedValue('https://storage.example/receipt');
+    jest.mocked(getMetadata).mockResolvedValue({
+      contentType: 'application/pdf',
+      size: 3,
+    } as Awaited<ReturnType<typeof getMetadata>>);
+    jest.mocked(getBytes).mockResolvedValue(new ArrayBuffer(3));
     jest.mocked(deleteObject).mockResolvedValue(undefined);
   });
 
@@ -47,11 +53,10 @@ describe('FirebaseReceiptStorage', () => {
     global.fetch = originalFetch;
   });
 
-  it('uploads a local file with its content type and returns its path and URL', async () => {
+  it('uploads a local file with its content type and returns only its path', async () => {
     const service = new FirebaseReceiptStorage(storage);
 
     await expect(service.upload('user-1', file)).resolves.toEqual({
-      url: 'https://storage.example/receipt',
       path: fileReference.fullPath,
     });
     expect(fetch).toHaveBeenCalledWith(file.uri);
@@ -75,11 +80,37 @@ describe('FirebaseReceiptStorage', () => {
     expect(uploadBytes).not.toHaveBeenCalled();
   });
 
-  it('removes an uploaded object if its download URL cannot be obtained', async () => {
-    jest.mocked(getDownloadURL).mockRejectedValue(new Error('URL unavailable'));
+  it('downloads the object by authenticated SDK request', async () => {
     const service = new FirebaseReceiptStorage(storage);
 
-    await expect(service.upload('user-1', file)).rejects.toThrow('URL unavailable');
-    expect(deleteObject).toHaveBeenCalledWith(fileReference);
+    await expect(service.download('user-1', fileReference.fullPath)).resolves.toEqual({
+      bytes: new ArrayBuffer(3),
+      mimeType: 'application/pdf',
+    });
+    expect(getMetadata).toHaveBeenCalledWith(fileReference);
+    expect(getBytes).toHaveBeenCalledWith(fileReference, 10 * 1024 * 1024 + 1);
+  });
+
+  it('rejects other users paths and unsupported or incomplete content', async () => {
+    const service = new FirebaseReceiptStorage(storage);
+    await expect(service.download('user-2', fileReference.fullPath)).rejects.toThrow('não pertence');
+    expect(getMetadata).not.toHaveBeenCalled();
+
+    jest.mocked(getMetadata).mockResolvedValueOnce({
+      contentType: 'text/html',
+      size: 3,
+    } as Awaited<ReturnType<typeof getMetadata>>);
+    await expect(service.download('user-1', fileReference.fullPath)).rejects.toThrow('formato');
+    expect(getBytes).not.toHaveBeenCalled();
+
+    jest.mocked(getMetadata).mockResolvedValueOnce({
+      contentType: 'application/pdf',
+      size: 10 * 1024 * 1024 + 1,
+    } as Awaited<ReturnType<typeof getMetadata>>);
+    await expect(service.download('user-1', fileReference.fullPath)).rejects.toThrow('tamanho');
+    expect(getBytes).not.toHaveBeenCalled();
+
+    jest.mocked(getBytes).mockResolvedValueOnce(new ArrayBuffer(2));
+    await expect(service.download('user-1', fileReference.fullPath)).rejects.toThrow('completo');
   });
 });

@@ -49,6 +49,17 @@ describe('mapTransactionDocument', () => {
     ).toThrow('Recibo incompleto');
   });
 
+  it('accepts both path-only and legacy URL receipt records', () => {
+    const receiptPath = 'users/user-1/receipts/receipt.pdf';
+    expect(mapTransactionDocument('tx-1', { ...validDocument, receiptPath }))
+      .toMatchObject({ receiptPath });
+    expect(mapTransactionDocument('tx-1', {
+      ...validDocument,
+      receiptPath,
+      receiptUrl: 'https://storage.example/receipt',
+    })).toMatchObject({ receiptPath });
+  });
+
   it('rejects subtypes that do not belong to the transaction type', () => {
     expect(() =>
       mapTransactionDocument('tx-1', { ...validDocument, subtype: 'PIX' }),

@@ -20,12 +20,17 @@ export interface NormalizedReceiptFile extends ReceiptFile {
 }
 
 export interface StoredReceipt {
-  url: string;
   path: string;
+}
+
+export interface ReceiptContent {
+  bytes: ArrayBuffer;
+  mimeType: ReceiptContentType;
 }
 
 export interface ReceiptStorage {
   upload(userId: string, file: NormalizedReceiptFile): Promise<StoredReceipt>;
+  download(userId: string, path: string): Promise<ReceiptContent>;
   delete(userId: string, path: string): Promise<void>;
 }
 
@@ -43,7 +48,7 @@ function inferMimeType(fileName: string): ReceiptContentType | undefined {
   return undefined;
 }
 
-function isReceiptContentType(value: string | undefined): value is ReceiptContentType {
+export function isReceiptContentType(value: string | undefined): value is ReceiptContentType {
   return RECEIPT_CONTENT_TYPES.some((contentType) => contentType === value);
 }
 
@@ -96,6 +101,19 @@ export class DeleteReceipt {
     if (!isReceiptPathForUser(userId, path)) {
       throw new Error('O caminho do recibo não pertence ao usuário autenticado.');
     }
+
     return this.storage.delete(userId, path);
+  }
+}
+
+export class DownloadReceipt {
+  constructor(private readonly storage: ReceiptStorage) {}
+
+  async execute(userId: string, path: string): Promise<ReceiptContent> {
+    assertUserId(userId);
+    if (!isReceiptPathForUser(userId, path)) {
+      throw new Error('O caminho do recibo não pertence ao usuário autenticado.');
+    }
+    return this.storage.download(userId, path);
   }
 }

@@ -156,4 +156,74 @@ describe('CachedTransactionRepository', () => {
     await expect(cachedRepository.list(query)).resolves.toBe(newPage);
     expect(repository.list).toHaveBeenCalledTimes(2);
   });
+
+  it('shares an in-flight list request for the same query and user', async () => {
+    let resolveList!: (page: TransactionPage) => void;
+    const repository = createRepository();
+    repository.list.mockImplementation(() => new Promise((resolve) => { resolveList = resolve; }));
+    const cachedRepository = new CachedTransactionRepository(repository, new InMemoryTransactionDataCache());
+    const query: ListTransactionsQuery = { userId: 'user-1', filters: {}, pageSize: 20 };
+
+    const first = cachedRepository.list(query);
+    const second = cachedRepository.list({ ...query });
+    expect(repository.list).toHaveBeenCalledTimes(1);
+    resolveList(emptyPage);
+    await expect(Promise.all([first, second])).resolves.toEqual([emptyPage, emptyPage]);
+    await cachedRepository.list(query);
+    expect(repository.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not share in-flight list requests across users', async () => {
+    const repository = createRepository();
+    const otherPage: TransactionPage = {
+      items: [],
+      nextCursor: { id: 'next', transactionDate: new Date(2026, 0, 1) },
+    };
+    repository.list.mockResolvedValueOnce(emptyPage).mockResolvedValueOnce(otherPage);
+    const cachedRepository = new CachedTransactionRepository(repository, new InMemoryTransactionDataCache());
+    const query: ListTransactionsQuery = { userId: 'user-1', filters: {}, pageSize: 20 };
+
+    const first = cachedRepository.list(query);
+    const second = cachedRepository.list({ ...query, userId: 'user-2' });
+    await expect(Promise.all([first, second])).resolves.toEqual([emptyPage, otherPage]);
+    expect(repository.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts a new request after invalidation and keeps it separate from an older pending request', async () => {
+    let resolveOld!: (page: TransactionPage) => void;
+    let resolveNew!: (page: TransactionPage) => void;
+    const repository = createRepository();
+    repository.list
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveNew = resolve; }));
+    const cache = new InMemoryTransactionDataCache();
+    const cachedRepository = new CachedTransactionRepository(repository, cache);
+    const query: ListTransactionsQuery = { userId: 'user-1', filters: {}, pageSize: 20 };
+
+    const oldRequest = cachedRepository.list(query);
+    cache.invalidateUser('user-1');
+    const newRequest = cachedRepository.list(query);
+    resolveOld(emptyPage);
+    await oldRequest;
+    const concurrentRequest = cachedRepository.list(query);
+    expect(repository.list).toHaveBeenCalledTimes(2);
+    const newPage: TransactionPage = { items: [], nextCursor: null };
+    resolveNew(newPage);
+    await expect(Promise.all([newRequest, concurrentRequest])).resolves.toEqual([newPage, newPage]);
+    await expect(cachedRepository.list(query)).resolves.toBe(newPage);
+    expect(repository.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows retrying after an in-flight list request fails', async () => {
+    const repository = createRepository();
+    repository.list.mockRejectedValueOnce(new Error('network error')).mockResolvedValueOnce(emptyPage);
+    const cachedRepository = new CachedTransactionRepository(repository, new InMemoryTransactionDataCache());
+    const query: ListTransactionsQuery = { userId: 'user-1', filters: {}, pageSize: 20 };
+
+    const first = cachedRepository.list(query);
+    const second = cachedRepository.list(query);
+    await expect(Promise.all([first, second])).rejects.toThrow('network error');
+    await expect(cachedRepository.list(query)).resolves.toEqual(emptyPage);
+    expect(repository.list).toHaveBeenCalledTimes(2);
+  });
 });

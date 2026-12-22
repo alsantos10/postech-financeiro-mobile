@@ -15,6 +15,7 @@ import { GetTransactionAnalytics } from '@/features/transactions/application/Get
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import {
   DeleteReceipt,
+  DownloadReceipt,
   UploadReceipt,
 } from '@/features/transactions/application/ReceiptActions';
 import { GetInvestmentOverview } from '@/features/transactions/application/GetInvestmentOverview';
@@ -39,6 +40,7 @@ const listTransactions = new ListTransactions(transactionRepository);
 const getInvestmentOverview = new GetInvestmentOverview(listTransactions);
 const receiptActions = {
   deleteReceipt: new DeleteReceipt(receiptStorage),
+  downloadReceipt: new DownloadReceipt(receiptStorage),
   uploadReceipt: new UploadReceipt(receiptStorage),
 };
 const transactionActions = {

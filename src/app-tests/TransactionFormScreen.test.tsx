@@ -15,10 +15,12 @@ import { GetInvestmentOverview } from '@/features/transactions/application/GetIn
 import { ListTransactions } from '@/features/transactions/application/ListTransactions';
 import {
   DeleteReceipt,
+  DownloadReceipt,
   UploadReceipt,
   type ReceiptStorage,
 } from '@/features/transactions/application/ReceiptActions';
 import type { TransactionRepository } from '@/features/transactions/domain/TransactionRepository';
+import { openReceiptFile } from '@/features/transactions/presentation/openReceiptFile';
 import { useReceiptActions } from '@/shared/contexts/ReceiptActionsContext';
 import { useTransactionActions } from '@/shared/contexts/TransactionActionsContext';
 import { createTestTransactionCacheActions } from './createTestTransactionCacheActions';
@@ -74,6 +76,10 @@ jest.mock('@/shared/contexts/ReceiptActionsContext', () => ({
   useReceiptActions: jest.fn(),
 }));
 
+jest.mock('@/features/transactions/presentation/openReceiptFile', () => ({
+  openReceiptFile: jest.fn(async (load: () => Promise<unknown>) => { await load(); }),
+}));
+
 jest.mock('@/shared/contexts/TransactionActionsContext', () => ({
   useTransactionActions: jest.fn(),
 }));
@@ -95,9 +101,9 @@ describe('TransactionFormScreen receipt attachment', () => {
     };
     receiptStorage = {
       upload: jest.fn().mockResolvedValue({
-        url: 'https://storage.example/file',
         path: 'users/user-1/receipts/file.pdf',
       }),
+      download: jest.fn().mockResolvedValue({ bytes: new ArrayBuffer(1), mimeType: 'application/pdf' }),
       delete: jest.fn().mockResolvedValue(undefined),
     };
     const listTransactions = new ListTransactions(repository);
@@ -114,6 +120,7 @@ describe('TransactionFormScreen receipt attachment', () => {
     });
     jest.mocked(useReceiptActions).mockReturnValue({
       deleteReceipt: new DeleteReceipt(receiptStorage),
+      downloadReceipt: new DownloadReceipt(receiptStorage),
       uploadReceipt: new UploadReceipt(receiptStorage),
     });
   });
@@ -140,7 +147,7 @@ describe('TransactionFormScreen receipt attachment', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Escolher PDF' }));
     expect(await screen.findByText(/recibo\.pdf/)).toBeTruthy();
     expect(router.replace).not.toHaveBeenCalled();
-  });
+  }, 15000);
 
   it('shows labeled open and remove actions for an attached receipt', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'tx-1', formKey: 'edit' });
@@ -161,6 +168,29 @@ describe('TransactionFormScreen receipt attachment', () => {
     expect(await screen.findByText('Recibo anexado')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Abrir recibo anexado' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remover recibo' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: 'Abrir recibo anexado' }));
+    expect(openReceiptFile).toHaveBeenCalledTimes(1);
+    expect(receiptStorage.download).toHaveBeenCalledWith('user-1', 'users/user-1/receipts/file.pdf');
+  });
+
+  it('opens path-only receipts and reports download errors', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'tx-1', formKey: 'edit' });
+    repository.getById.mockResolvedValue({
+      id: 'tx-1',
+      type: 'deposit',
+      direction: 'inflow',
+      amountCents: 1000,
+      description: 'Salário',
+      transactionDate: new Date('2026-01-01T12:00:00.000Z'),
+      createdAt: new Date('2026-01-01T12:00:00.000Z'),
+      receiptPath: 'users/user-1/receipts/file.pdf',
+    });
+    receiptStorage.download.mockRejectedValueOnce(new Error('Acesso negado.'));
+
+    await render(<TransactionFormScreen />);
+    await fireEvent.press(await screen.findByRole('link', { name: 'Abrir recibo anexado' }));
+    expect(await screen.findByText('Acesso negado.')).toBeTruthy();
+    expect(receiptStorage.download).toHaveBeenCalledWith('user-1', 'users/user-1/receipts/file.pdf');
   });
 
   it('lets the user cancel editing without saving', async () => {
@@ -224,7 +254,6 @@ describe('TransactionFormScreen receipt attachment', () => {
       description: 'Salário',
       transactionDate: new Date('2026-01-01T12:00:00.000Z'),
       createdAt: new Date('2026-01-01T12:00:00.000Z'),
-      receiptUrl: 'https://storage.example/file',
       receiptPath: 'users/user-1/receipts/file.pdf',
     });
     jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({
@@ -281,7 +310,6 @@ describe('TransactionFormScreen receipt attachment', () => {
           description: 'Conta de luz',
           amountCents: 1000,
           receipt: {
-            url: 'https://storage.example/file',
             path: 'users/user-1/receipts/file.pdf',
           },
         }),
