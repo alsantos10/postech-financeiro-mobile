@@ -3,28 +3,14 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { z } from 'zod';
 
 import { AuthFormError, AuthFormField } from '@/features/auth/presentation/AuthFormField';
 import { AuthScreenFrame } from '@/features/auth/presentation/AuthScreenFrame';
 import { getAuthErrorMessage } from '@/features/auth/presentation/getAuthErrorMessage';
+import { signupPasswordHint, signupSchema, type SignupValues } from '@/features/auth/presentation/signupSchema';
 import { PrimaryButton } from '@/shared/components/PrimaryButton';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { colors } from '@/shared/theme/colors';
-
-const signupSchema = z
-  .object({
-    name: z.string().trim().min(2, 'Informe seu nome.'),
-    email: z.email('Informe um e-mail válido.'),
-    password: z.string().min(8, 'A senha deve ter pelo menos 8 caracteres.'),
-    confirmPassword: z.string().min(1, 'Confirme sua senha.'),
-  })
-  .refine((values) => values.password === values.confirmPassword, {
-    message: 'As senhas não coincidem.',
-    path: ['confirmPassword'],
-  });
-
-type SignupValues = z.infer<typeof signupSchema>;
 
 export default function SignupScreen() {
   const { signUp } = useAuth();
@@ -70,6 +56,7 @@ export default function SignupScreen() {
         name="password"
         secureTextEntry
       />
+      <Text style={styles.passwordHint}>{signupPasswordHint}</Text>
       <AuthFormField
         accessibilityLabel="Confirme sua senha"
         control={control}
@@ -107,5 +94,10 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  passwordHint: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
   },
 });
