@@ -5,6 +5,7 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 ## Requisitos
 
 - Node.js aceito pelo Expo SDK 58: `^22.13.0`, `^24.3.0`, `^26.0.0` ou `>=27.0.0`.
+- JDK 25 ou superior para executar a Firebase Emulator Suite.
 - npm.
 - Android Studio/emulador Android ou dispositivo com Expo Go. Para iOS, macOS e simulador/dispositivo compatível.
 
@@ -104,28 +105,36 @@ Consulte [ANDROID_LOCAL.md](./ANDROID_LOCAL.md) para instruções de AVD e teste
 npm test
 npx tsc --noEmit
 npm run lint
+npm run test:integration
+npm run test:all
 ```
 
-Os testes unitários e de UI não acessam o Firebase real; os testes de persistência inicializam o SDK com respostas simuladas. A configuração e os testes de integração com a Firebase Emulator Suite estão em preparação e ainda não fazem parte desta versão do repositório.
+Os testes unitários e de UI não acessam o Firebase real; os testes de persistência inicializam o SDK com respostas simuladas. `npm run test:integration` inicia Auth, Firestore e Storage, executa os testes isolados e encerra os emuladores.
 
 ## Firebase Emulator Suite
 
-As regras versionadas do Firestore restringem transações ao UID autenticado e validam campos, tipo/subtipo, direção do saldo, valor em centavos e datas. As regras do Storage restringem operações autenticadas aos recibos do usuário, aceitam PDF/JPEG/PNG e limitam cada arquivo a 10 MB; foram publicadas no projeto Firebase `postech-financeiro-mobile`. O acesso por links de download tem a limitação descrita abaixo. A configuração e a validação de Auth, Firestore e Storage no Emulator Suite permanecem pendentes.
+As regras versionadas do Firestore restringem transações ao UID autenticado e validam campos, tipo/subtipo, direção do saldo, valor em centavos e datas. As regras do Storage restringem operações autenticadas aos recibos do usuário, aceitam PDF/JPEG/PNG e limitam cada arquivo a 10 MB; foram publicadas no projeto Firebase `postech-financeiro-mobile`. O acesso por links de download tem a limitação descrita abaixo.
+
+A Firebase Emulator Suite está configurada para Auth na porta `9099`, Firestore na `8080` e Storage na `9199`. Os testes usam o projeto descartável `demo-postech-financeiro-mobile`, `undici` como fetch reproduzível no Jest e nenhum `.env.local` ou recurso real. A suíte cobre criação/login/logout/recuperação no Auth e autorização, schema, tipos/direções e limites de arquivo no Firestore/Storage.
+
+## CI
+
+A integração contínua do repositório executa Node.js 24, JDK 25, `npm ci`, lint, typecheck, testes unitários/UI e testes da Firebase Emulator Suite. Os testes não usam credenciais de produção nem o projeto Firebase real.
 
 ## Segurança e limitações
 
 - O Firebase Auth gerencia a autenticação. Nas plataformas nativas, a sessão usa [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/): armazenamento criptografado com Android Keystore no Android e Keychain no iOS, sem exigência de biometria. A sessão antiga em AsyncStorage deste aplicativo é removida, sem migração, e é necessário entrar novamente; outros dados e sessões de outros projetos não são removidos. No web, a persistência padrão do Firebase Auth permanece inalterada.
 - Se o armazenamento seguro ou a limpeza da sessão antiga falhar, o aplicativo apresenta erro e bloqueia o uso da sessão, em vez de aceitar silenciosamente persistência em memória. Uma falha ao sair pode impedir a exclusão da sessão salva; nesse caso, o logout não deve ser considerado concluído. A capacidade e a disponibilidade do armazenamento dependem do dispositivo e do sistema operacional. A implementação foi exercitada com testes automatizados. No emulador Android 17 (API 37), com Expo Go e Metro na porta 8082, a sessão foi restaurada após reinício; após logout e novo reinício, a tela de login permaneceu aberta. O usuário entrou novamente e a sessão voltou a ser restaurada após reinício. A validação no iOS permanece pendente.
 - A configuração `EXPO_PUBLIC_*` é incorporada ao aplicativo e não deve conter segredos de servidor. A chave de configuração Firebase identifica o projeto; a autorização depende das regras e dos controles do Firebase, não do sigilo dessa chave.
-- As regras versionadas verificam o usuário nas operações sobre transações e recibos. Elas ainda precisam ser validadas no Emulator Suite; a revisão de segurança não está concluída.
+- As regras versionadas verificam o usuário nas operações sobre transações e recibos e são exercitadas pela suíte de integração; a revisão de segurança geral continua em andamento.
 - Novos recibos salvam apenas o caminho no Storage. Para abrir recibos novos ou antigos, o app usa o SDK Firebase para buscar os dados com a sessão autenticada e as regras do Storage, sem usar a URL de download. O web requer [CORS no bucket](https://firebase.google.com/docs/storage/web/download-files#cors_configuration): foi configurado acesso `GET` para `http://localhost:8081`, e outras origens precisam ser adicionadas antes de usar a aplicação nelas.
-- Em um teste de leitura no web em `http://localhost:8081`, um recibo existente foi obtido por requisição autenticada, sem token na URL, e aberto em uma janela com URL local `blob:`. Esse teste não altera os dados nem substitui a validação das regras no Emulator Suite.
+- Em um teste de leitura no web em `http://localhost:8081`, um recibo existente foi obtido por requisição autenticada, sem token na URL, e aberto em uma janela com URL local `blob:`. Esse teste não altera os dados e complementa a validação das regras no Emulator Suite.
 - Em testes no emulador Android 17 (API 37), com Expo Go 58.0.7, recibos existentes em JPEG e PNG foram abertos no Google Fotos e um PDF no visualizador do Google Drive, por URIs locais do provedor de arquivos do Expo. As transações foram fechadas sem salvar alterações.
 - URLs de download já emitidas continuam válidas até serem revogadas ou os arquivos removidos: quem possuir o link pode acessar o arquivo enquanto ele permanecer válido, mesmo sem a sessão do proprietário. A mudança no aplicativo não revoga links nem remove automaticamente URLs antigas dos registros, nem impede que URLs sejam obtidas posteriormente por usuários autorizados. As regras do Storage, sozinhas, não tornam esses links privados.
 - No Android, a visualização cria uma cópia no cache local e pode entregá-la a um aplicativo externo. A cópia não é apagada imediatamente, pois o visualizador pode ainda estar usando o arquivo; o sistema pode removê-la posteriormente. Não há garantia de criptografia ou remoção imediata dessas cópias.
 - A aplicação usa Firebase/Google Cloud, que documenta proteção dos dados [em trânsito](https://cloud.google.com/docs/security/encryption-in-transit) e [em repouso](https://cloud.google.com/security/encryption/default-encryption). Esses controles são gerenciados pelo provedor e não equivalem a criptografia ponta a ponta nem comprovam criptografia do armazenamento local.
 
-As regras ainda precisam de validação no Emulator Suite. A interpretação do requisito de criptografia e a segurança geral devem ser avaliadas antes de uma implantação com dados financeiros reais.
+As regras são validadas no Emulator Suite. A interpretação do requisito de criptografia e a segurança geral ainda devem ser avaliadas antes de uma implantação com dados financeiros reais.
 
 Na cópia local de desenvolvimento, incluindo os ajustes ainda não commitados da Emulator Suite, `npm audit` reportou 43 pacotes afetados: 16 altos e 27 moderados. Entre as cadeias estão ferramentas Expo (`plist`), `react-native-svg` (`css-what`) e ferramentas de desenvolvimento, incluindo Jest e Firebase CLI. Não foi demonstrada exploração no aplicativo; confirmar impacto e versões corrigidas compatíveis antes de atualizar, sem aplicar `npm audit fix --force` automaticamente.
 

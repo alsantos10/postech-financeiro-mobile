@@ -42,6 +42,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.5",
@@ -63,7 +64,10 @@
     "lint": "expo lint",
     "test": "jest --watchAll=false",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage --watchAll=false"
+    "test:coverage": "jest --coverage --watchAll=false",
+    "test:integration": "firebase emulators:exec --project demo-postech-financeiro-mobile --only auth,firestore,storage \"npm run test:integration:run\"",
+    "test:integration:run": "jest --config jest.integration.config.js --runInBand",
+    "test:all": "npm test && npm run test:integration"
   },
   "private": true
 }
