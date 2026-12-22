@@ -9,7 +9,12 @@ import {
 
 import type { AuthRepository } from '../domain/AuthRepository';
 import type { AuthUser } from '../domain/AuthUser';
-import { auth } from '@/shared/firebase/auth';
+import {
+  assertAuthStorageHealthy,
+  auth,
+  onAuthStorageError,
+  waitForAuthReady,
+} from '@/shared/firebase/auth';
 
 function toAuthUser(user: NonNullable<typeof auth.currentUser>): AuthUser {
   return {
@@ -24,20 +29,51 @@ export class FirebaseAuthRepository implements AuthRepository {
     onUserChanged: (user: AuthUser | null) => void,
     onError: (error: Error) => void,
   ): () => void {
-    return onAuthStateChanged(
-      auth,
-      (user) => onUserChanged(user ? toAuthUser(user) : null),
-      onError,
+    let active = true;
+    let failed = false;
+    let unsubscribeAuth: (() => void) | undefined;
+    const reportError = (error: Error) => {
+      if (active && !failed) {
+        failed = true;
+        onError(error);
+      }
+    };
+    const unsubscribeStorage = onAuthStorageError(reportError);
+
+    void waitForAuthReady().then(
+      () => {
+        if (!active || failed) return;
+        unsubscribeAuth = onAuthStateChanged(
+          auth,
+          (user) => {
+            if (active && !failed) onUserChanged(user ? toAuthUser(user) : null);
+          },
+          reportError,
+        );
+      },
+      reportError,
     );
+
+    return () => {
+      active = false;
+      unsubscribeStorage();
+      unsubscribeAuth?.();
+    };
   }
 
   async signIn(email: string, password: string): Promise<void> {
+    await waitForAuthReady();
+    assertAuthStorageHealthy();
     await signInWithEmailAndPassword(auth, email, password);
+    assertAuthStorageHealthy();
   }
 
   async signUp(name: string, email: string, password: string): Promise<AuthUser> {
+    await waitForAuthReady();
+    assertAuthStorageHealthy();
     const credential = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(credential.user, { displayName: name });
+    assertAuthStorageHealthy();
     return {
       uid: credential.user.uid,
       email: credential.user.email,
@@ -46,10 +82,16 @@ export class FirebaseAuthRepository implements AuthRepository {
   }
 
   async sendPasswordReset(email: string): Promise<void> {
+    await waitForAuthReady();
+    assertAuthStorageHealthy();
     await sendPasswordResetEmail(auth, email);
+    assertAuthStorageHealthy();
   }
 
   async signOut(): Promise<void> {
+    await waitForAuthReady();
+    assertAuthStorageHealthy();
     await signOut(auth);
+    assertAuthStorageHealthy();
   }
 }

@@ -10,7 +10,7 @@ Aplicativo de gerenciamento financeiro desenvolvido com React Native, Expo e Fir
 
 ## Funcionalidades atuais
 
-- Autenticação Firebase por e-mail e senha, cadastro, recuperação de senha e sessão persistida: AsyncStorage no Android e persistência do navegador no web.
+- Autenticação Firebase por e-mail e senha, cadastro, recuperação de senha e sessão persistida: SecureStore nas plataformas nativas e persistência do navegador no web.
 - Home com saldo consolidado, opção para ocultar o valor, até cinco transações recentes agrupadas por mês e atualização manual.
 - Extrato completo com filtros por tipo, subtipo, operação, categoria e período, paginação por cursor, atualização manual e horário da última atualização.
 - Criação, edição e exclusão de movimentações com direção derivada da operação, categorias fixas e valores em centavos; as datas aceitas abrangem hoje e os últimos 12 meses.
@@ -106,7 +106,7 @@ npx tsc --noEmit
 npm run lint
 ```
 
-Os testes unitários e de UI não inicializam nem acessam o Firebase. A configuração e os testes de integração com a Firebase Emulator Suite estão em preparação e ainda não fazem parte desta versão do repositório.
+Os testes unitários e de UI não acessam o Firebase real; os testes de persistência inicializam o SDK com respostas simuladas. A configuração e os testes de integração com a Firebase Emulator Suite estão em preparação e ainda não fazem parte desta versão do repositório.
 
 ## Firebase Emulator Suite
 
@@ -114,7 +114,8 @@ As regras versionadas do Firestore restringem transações ao UID autenticado e 
 
 ## Segurança e limitações
 
-- O Firebase Auth gerencia a autenticação. No Android, a sessão é persistida pelo SDK usando AsyncStorage, que [não é criptografado por padrão](https://reactnative.dev/docs/security#async-storage); avaliar armazenamento seguro antes de uso com dados reais. No web, a persistência padrão do Firebase Auth mantém a sessão após fechar o navegador, salvo logout.
+- O Firebase Auth gerencia a autenticação. Nas plataformas nativas, a sessão usa [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/): armazenamento criptografado com Android Keystore no Android e Keychain no iOS, sem exigência de biometria. A sessão antiga em AsyncStorage deste aplicativo é removida, sem migração, e é necessário entrar novamente; outros dados e sessões de outros projetos não são removidos. No web, a persistência padrão do Firebase Auth permanece inalterada.
+- Se o armazenamento seguro ou a limpeza da sessão antiga falhar, o aplicativo apresenta erro e bloqueia o uso da sessão, em vez de aceitar silenciosamente persistência em memória. Uma falha ao sair pode impedir a exclusão da sessão salva; nesse caso, o logout não deve ser considerado concluído. A capacidade e a disponibilidade do armazenamento dependem do dispositivo e do sistema operacional. A implementação foi exercitada com testes automatizados. No emulador Android 17 (API 37), com Expo Go e Metro na porta 8082, a sessão foi restaurada após reinício; após logout e novo reinício, a tela de login permaneceu aberta. O usuário entrou novamente e a sessão voltou a ser restaurada após reinício. A validação no iOS permanece pendente.
 - A configuração `EXPO_PUBLIC_*` é incorporada ao aplicativo e não deve conter segredos de servidor. A chave de configuração Firebase identifica o projeto; a autorização depende das regras e dos controles do Firebase, não do sigilo dessa chave.
 - As regras versionadas verificam o usuário nas operações sobre transações e recibos. Elas ainda precisam ser validadas no Emulator Suite; a revisão de segurança não está concluída.
 - Novos recibos salvam apenas o caminho no Storage. Para abrir recibos novos ou antigos, o app usa o SDK Firebase para buscar os dados com a sessão autenticada e as regras do Storage, sem usar a URL de download. O web requer [CORS no bucket](https://firebase.google.com/docs/storage/web/download-files#cors_configuration): foi configurado acesso `GET` para `http://localhost:8081`, e outras origens precisam ser adicionadas antes de usar a aplicação nelas.
@@ -124,7 +125,9 @@ As regras versionadas do Firestore restringem transações ao UID autenticado e 
 - No Android, a visualização cria uma cópia no cache local e pode entregá-la a um aplicativo externo. A cópia não é apagada imediatamente, pois o visualizador pode ainda estar usando o arquivo; o sistema pode removê-la posteriormente. Não há garantia de criptografia ou remoção imediata dessas cópias.
 - A aplicação usa Firebase/Google Cloud, que documenta proteção dos dados [em trânsito](https://cloud.google.com/docs/security/encryption-in-transit) e [em repouso](https://cloud.google.com/security/encryption/default-encryption). Esses controles são gerenciados pelo provedor e não equivalem a criptografia ponta a ponta nem comprovam criptografia do armazenamento local.
 
-As regras ainda precisam de validação no Emulator Suite. O armazenamento seguro da sessão e a interpretação do requisito de criptografia devem ser avaliados antes de uma implantação com dados financeiros reais.
+As regras ainda precisam de validação no Emulator Suite. A interpretação do requisito de criptografia e a segurança geral devem ser avaliadas antes de uma implantação com dados financeiros reais.
+
+Na cópia local de desenvolvimento, incluindo os ajustes ainda não commitados da Emulator Suite, `npm audit` reportou 43 pacotes afetados: 16 altos e 27 moderados. Entre as cadeias estão ferramentas Expo (`plist`), `react-native-svg` (`css-what`) e ferramentas de desenvolvimento, incluindo Jest e Firebase CLI. Não foi demonstrada exploração no aplicativo; confirmar impacto e versões corrigidas compatíveis antes de atualizar, sem aplicar `npm audit fix --force` automaticamente.
 
 ## Medição inicial de performance
 

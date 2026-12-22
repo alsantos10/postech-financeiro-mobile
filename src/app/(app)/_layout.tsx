@@ -55,10 +55,10 @@ function AppDrawerContent(props: DrawerContentComponentProps) {
 }
 
 export default function AppLayout() {
-  const { status } = useAuth();
+  const { status, error } = useAuth();
 
   if (status === 'loading') return <AuthStatusScreen />;
-  if (status === 'error') return <AuthStatusScreen error />;
+  if (status === 'error') return <AuthStatusScreen error cause={error} />;
   if (status === 'unauthenticated') return <Redirect href="/(auth)/login" />;
 
   return (

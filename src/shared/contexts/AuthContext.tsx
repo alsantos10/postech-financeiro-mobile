@@ -45,6 +45,7 @@ export function AuthProvider({
           setError(null);
         },
         (nextError) => {
+          setUser(null);
           setError(nextError);
           setStatus('error');
         },

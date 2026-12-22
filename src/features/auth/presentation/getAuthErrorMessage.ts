@@ -21,6 +21,8 @@ export function getAuthErrorMessage(error: unknown): string {
       return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
     case 'auth/operation-not-allowed':
       return 'Este método de autenticação ainda não está habilitado no Firebase.';
+    case 'auth/secure-storage-unavailable':
+      return 'Não foi possível acessar o armazenamento seguro da sessão. Reinicie o aplicativo.';
     default:
       return 'Não foi possível concluir a operação. Tente novamente.';
   }

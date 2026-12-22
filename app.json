@@ -40,7 +40,8 @@
           "cameraPermission": "O Bytebank usa a câmera para fotografar recibos."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

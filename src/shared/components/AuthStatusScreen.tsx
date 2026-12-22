@@ -1,14 +1,26 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { SECURE_AUTH_STORAGE_ERROR } from '@/shared/firebase/secureAuthStorage';
 import { colors } from '@/shared/theme/colors';
 
-export function AuthStatusScreen({ error = false }: { error?: boolean }) {
+export function AuthStatusScreen({
+  error = false,
+  cause,
+}: {
+  error?: boolean;
+  cause?: Error | null;
+}) {
+  const secureStorageError =
+    cause && 'code' in cause && cause.code === SECURE_AUTH_STORAGE_ERROR;
+
   return (
     <View style={styles.container}>
       {error ? null : <ActivityIndicator color={colors.primary} size="large" />}
       <Text accessibilityRole={error ? 'alert' : undefined} style={styles.text}>
         {error
-          ? 'Não foi possível verificar sua sessão. Confira sua conexão e reinicie o aplicativo.'
+          ? secureStorageError
+            ? 'Não foi possível acessar o armazenamento seguro da sessão. Reinicie o aplicativo e verifique o armazenamento do dispositivo.'
+            : 'Não foi possível verificar sua sessão. Confira sua conexão e reinicie o aplicativo.'
           : 'Carregando sua conta...'}
       </Text>
     </View>

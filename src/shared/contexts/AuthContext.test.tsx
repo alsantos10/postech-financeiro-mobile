@@ -133,10 +133,12 @@ describe('AuthProvider', () => {
     const subscriptionError = new Error('Session observer failed');
 
     await act(async () => {
+      emitUser(user);
       emitError(subscriptionError);
     });
 
     expect(screen.getByTestId('auth-status').props.children).toBe('error');
+    expect(screen.getByTestId('auth-user').props.children).toBe('anonymous');
     expect(screen.getByTestId('auth-error').props.children).toBe(subscriptionError.message);
 
     await act(async () => {
