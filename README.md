@@ -219,6 +219,6 @@ Cartões e Configurações ficam fora do escopo porque as páginas equivalentes 
 
 ### Fechamento antes da entrega
 
-- A limpeza do cache no logout é implementada; executar uma verificação final com troca de conta/UID antes de afirmar que essa fronteira foi demonstrada de ponta a ponta.
+- A troca entre a conta de teste e a conta original foi exercitada no Android: o logout voltou à tela de login e, após novo login, a Home carregou sem erro. Os testes automatizados também simulam UIDs distintos e cobrem separação do cache e requisições antigas após limpeza. Nenhuma transação foi alterada e descrições/valores não foram inspecionados.
 - A triagem aprofundada dos alertas de dependências não é critério de fechamento acadêmico; o resultado conhecido e seus limites estão registrados em Segurança. Reavaliar antes de produção ou uso com dados financeiros reais.
 - Não implementar criptografia própria sem requisito explícito, modelo de ameaça e gestão segura de chaves.
