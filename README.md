@@ -136,7 +136,7 @@ A integração contínua do repositório executa Node.js 24, JDK 25, `npm ci`, l
 
 As regras são validadas no Emulator Suite. A interpretação do requisito de criptografia e a segurança geral ainda devem ser avaliadas antes de uma implantação com dados financeiros reais.
 
-Na cópia local de desenvolvimento, incluindo os ajustes ainda não commitados da Emulator Suite, `npm audit` reportou 43 pacotes afetados: 16 altos e 27 moderados. Entre as cadeias estão ferramentas Expo (`plist`), `react-native-svg` (`css-what`) e ferramentas de desenvolvimento, incluindo Jest e Firebase CLI. Não foi demonstrada exploração no aplicativo; confirmar impacto e versões corrigidas compatíveis antes de atualizar, sem aplicar `npm audit fix --force` automaticamente.
+Na cópia local de desenvolvimento, incluindo os ajustes da Emulator Suite, `npm audit` reportou 43 pacotes afetados: 16 altos e 27 moderados. Entre as cadeias estão ferramentas Expo (`plist`), `react-native-svg` (`css-what`) e ferramentas de desenvolvimento, incluindo Jest e Firebase CLI. Esse resultado foi registrado, mas não houve triagem completa por caminho de execução e impacto; não se conclui que os alertas sejam inofensivos nem que haja exploração demonstrada no app. A triagem e atualizações de dependências ficam fora do fechamento acadêmico atual e devem ser revistas antes de uso em produção ou com dados financeiros reais. Não aplicar `npm audit fix --force` automaticamente.
 
 ## Medição inicial de performance
 
@@ -181,8 +181,62 @@ Nesse cenário específico, a mediana observada foi 222 ms menor. O tempo de esp
 
 Esses resultados são exploratórios no ambiente web, não uma medição de build de produção ou Android. Não foram medidos o custo de leituras Firestore, cache quente versus frio, latência entre dispositivos ou ganhos de pré-carregamento em outros cenários. Os tempos podem variar conforme rede, dados, caches e carga da máquina.
 
+### Android: comparação do pré-carregamento
+
+Em 22/12/2026, foram feitas cinco medições por cenário no AVD Pixel 9 Pro (Android 15/API 35), com Expo Go 58.0.7, Expo SDK 58.1.4, Node 24.22.0 e Metro em modo de desenvolvimento. O aplicativo usou a conta de desenvolvimento já autenticada e apenas consultou saldo e transações. Antes de cada amostra, a atualização manual da Home invalidou o cache em memória; os filtros e a página do extrato foram mantidos iguais.
+
+O cronômetro começou no `onPressIn` de “Ver todas” e terminou quando a consulta da primeira página resolveu no JavaScript. Portanto, mede o tempo até os dados estarem disponíveis, não até o frame da tela ser desenhado. Não houve aquecimento descartado nem isolamento do cache interno do Firebase, da rede ou da carga do emulador.
+
+| Cenário | Amostras (ms) | Mediana |
+|---|---|---:|
+| Sem pré-carregamento | 701, 836, 840, 781, 631 | 781 ms |
+| Com pré-carregamento | 481, 490, 588, 602, 472 | 490 ms |
+
+Nesse teste, o pré-carregamento reduziu a mediana em 291 ms (37,3%). É um resultado exploratório de um único emulador e sessão de desenvolvimento; não representa build de produção nem permite inferir redução de leituras ou custo Firestore. Validar em build de release e medir leituras antes de generalizar o ganho.
+
 ## Dados e limitações conhecidas
 
 As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calculado pela diferença entre os totais de entradas e saídas usando agregações do Firestore, sem depender da página ou dos filtros do extrato. As consultas da lista usam paginação por cursor e filtros por tipo, subtipo, operação, categoria e período. Os gráficos percorrem todas as páginas do período antes de agregar os dados; os extratos de cada visão mantêm paginação por cursor.
 
-O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. A assinatura em tempo real limita-se às transações recentes na Home; alterações externas em registros antigos podem exigir atualização manual. O pré-carregamento é restrito ao acesso ao extrato pela Home. Medições adicionais de performance e a validação completa de segurança da Fase 4 permanecem pendentes.
+O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. A assinatura em tempo real limita-se às transações recentes na Home; alterações externas em registros antigos podem exigir atualização manual. O pré-carregamento é restrito ao acesso ao extrato pela Home. A comparação Android em modo de desenvolvimento está registrada acima. Medições em release e de custo/leitura Firestore ficam como aprofundamentos opcionais, salvo exigência explícita da rubrica; os resultados existentes não devem ser generalizados para produção.
+
+## Requisitos, justificativas e apresentação
+
+Esta síntese segue os requisitos e a checklist registrados nos planos das Fases 3 e 4. A rubrica oficial da disciplina prevalece em caso de divergência.
+
+| Requisito | Evidência no projeto | Justificativa e limite |
+|---|---|---|
+| Fase 3 — autenticação | Firebase Auth para cadastro, login, recuperação de senha e sessão persistida; testes de Auth no Emulator Suite | Mantém a autenticação no serviço Firebase e evita implementar credenciais próprias. |
+| Fase 3 — dashboard e análises | Home com saldo e recentes; Estatísticas e Investimentos com períodos, gráficos e transições animadas | Reaproveita os conceitos do produto Bytebank, reconstruindo a interface em componentes nativos. |
+| Fase 3 — transações | CRUD, validação, filtros e paginação por cursor em dados do Firestore do usuário autenticado | O caminho `users/{uid}/transactions` e as regras do Firestore limitam cada usuário aos próprios registros. |
+| Fase 3 — recibos | Upload e leitura autenticada no Firebase Storage; regras validam proprietário, tipo e tamanho | O app salva o caminho do arquivo e não depende de novas URLs públicas de download. Links antigos e cópias temporárias externas continuam sujeitos às limitações descritas em Segurança. |
+| Fase 4 — arquitetura e estado | Camadas por feature, composição Firebase na raiz do app, cache em memória por usuário e invalidação após alterações | Evita dependência de Firebase na apresentação e mantém uma fonte de verdade para os dados remotos. |
+| Fase 4 — reatividade | Listener limitado às cinco transações recentes enquanto a Home está ativa; testes e CI incluem as suítes unitária/UI e Emulator Suite | Limitar a assinatura reduz escopo de leituras; alterações externas em registros antigos podem exigir atualização manual. |
+| Fase 4 — performance | Pré-carregamento medido no web e no Android de desenvolvimento, com método e limitações registrados nesta documentação | A evidência é exploratória, não representa build de produção, não estima custo Firestore e não promete ganhos em outros dispositivos. |
+| Fase 4 — segurança | Firebase Auth, regras de Firestore/Storage exercitadas nos emuladores e SecureStore para sessão nativa | O Firebase/Google Cloud fornece criptografia gerenciada em trânsito e em repouso. Isso não é criptografia ponta a ponta; o app não implementa criptografia própria de transações. A interpretação final deve ser confirmada se a rubrica exigir criptografia controlada pelo cliente. |
+
+Cartões e Configurações ficam fora do escopo porque as páginas equivalentes do produto web são informativas e não têm fluxos funcionais a migrar. Um modo mock em execução também foi excluído: dados e autorização usam Firebase, enquanto mocks ficam restritos aos testes.
+
+### Roteiro sugerido — demonstração de até cinco minutos
+
+O limite de cinco minutos está registrado para a entrega da Fase 3. Confirmar com a disciplina se a Fase 4 exige vídeo separado; até essa confirmação, este roteiro combinado é uma proposta, não uma afirmação sobre a rubrica da Fase 4.
+
+| Tempo | Demonstração e fala |
+|---|---|
+| 0:00–0:15 | **Abertura:** “Este é o Bytebank Mobile, feito com Expo, React Native e Firebase. As Fases 3 e 4 evoluem no mesmo app.” |
+| 0:15–0:50 | **Autenticação:** mostrar cadastro/login e a recuperação de senha, usando conta e endereço de demonstração. “A sessão é gerenciada pelo Firebase Auth; no Android e iOS, sua persistência usa SecureStore.” |
+| 0:50–1:20 | **Home e análises:** mostrar saldo, ocultação do valor, recentes e uma visão gráfica. “O dashboard resume as movimentações e permite analisar períodos.” |
+| 1:20–2:30 | **Transação e recibo:** mostrar brevemente uma validação de formulário, criar uma movimentação sintética com recibo e editar o registro. “Os valores são validados e persistidos no Firestore; o recibo é armazenado no Storage.” |
+| 2:30–3:05 | **Extrato:** filtrar por período/categoria ou tipo e avançar a paginação. “A consulta é filtrada e paginada por cursor, sempre no escopo do usuário autenticado.” |
+| 3:05–3:35 | **Firebase:** mostrar Auth, o documento sintético no Firestore e o recibo no Storage, ocultando e-mails, UIDs, identificadores e qualquer dado real. “As regras de acesso são testadas no Emulator Suite.” |
+| 3:35–4:25 | **Evolução da Fase 4:** mostrar rapidamente a estrutura por camadas, o resultado verde da CI e a evidência de pré-carregamento. “A Home observa apenas as cinco transações mais recentes; o cache é invalidado nas alterações. A comparação Android foi exploratória: 781 ms sem pré-carregar e 490 ms com pré-carregamento, em cinco amostras por cenário num emulador de desenvolvimento.” |
+| 4:25–4:50 | **Limites e encerramento:** “A medição não é de produção nem mede custo Firestore. A criptografia em trânsito e em repouso é gerenciada pelo Firebase; não afirmamos criptografia ponta a ponta. Obrigado.” |
+
+Ensaiar com dados sintéticos e uma conta descartável; preparar previamente um recibo sem informação pessoal e os estados de cadastro/recuperação. Não exibir credenciais, dados financeiros reais, URLs de recibo, chaves ou tokens. Se a disciplina exigir vídeos separados, dividir a demonstração por fase e confirmar o limite de duração de cada entrega.
+
+### Fechamento antes da entrega
+
+- O vídeo permanece pendente.
+- A limpeza do cache no logout é implementada; executar uma verificação final com troca de conta/UID antes de afirmar que essa fronteira foi demonstrada de ponta a ponta.
+- A triagem aprofundada dos alertas de dependências não é critério de fechamento acadêmico; o resultado conhecido e seus limites estão registrados em Segurança. Reavaliar antes de produção ou uso com dados financeiros reais.
+- Confirmar se a rubrica pede vídeo separado para a Fase 4 ou criptografia ponta a ponta/gerenciada pelo cliente. Não implementar criptografia própria sem requisito explícito, modelo de ameaça e gestão segura de chaves.
