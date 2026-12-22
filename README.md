@@ -200,7 +200,7 @@ As transações ficam em `users/{uid}/transactions`. O saldo consolidado é calc
 
 O cache de leituras está implementado em memória, com TTL de 30 segundos e atualização manual. A assinatura em tempo real limita-se às transações recentes na Home; alterações externas em registros antigos podem exigir atualização manual. O pré-carregamento é restrito ao acesso ao extrato pela Home. A comparação Android em modo de desenvolvimento está registrada acima. Medições em release e de custo/leitura Firestore ficam como aprofundamentos opcionais, salvo exigência explícita da rubrica; os resultados existentes não devem ser generalizados para produção.
 
-## Requisitos, justificativas e apresentação
+## Requisitos e justificativas
 
 Esta síntese segue os requisitos e a checklist registrados nos planos das Fases 3 e 4. A rubrica oficial da disciplina prevalece em caso de divergência.
 
@@ -217,26 +217,8 @@ Esta síntese segue os requisitos e a checklist registrados nos planos das Fases
 
 Cartões e Configurações ficam fora do escopo porque as páginas equivalentes do produto web são informativas e não têm fluxos funcionais a migrar. Um modo mock em execução também foi excluído: dados e autorização usam Firebase, enquanto mocks ficam restritos aos testes.
 
-### Roteiro sugerido — demonstração de até cinco minutos
-
-O limite de cinco minutos está registrado para a entrega da Fase 3. Confirmar com a disciplina se a Fase 4 exige vídeo separado; até essa confirmação, este roteiro combinado é uma proposta, não uma afirmação sobre a rubrica da Fase 4.
-
-| Tempo | Demonstração e fala |
-|---|---|
-| 0:00–0:15 | **Abertura:** “Este é o Bytebank Mobile, feito com Expo, React Native e Firebase. As Fases 3 e 4 evoluem no mesmo app.” |
-| 0:15–0:50 | **Autenticação:** mostrar cadastro/login e a recuperação de senha, usando conta e endereço de demonstração. “A sessão é gerenciada pelo Firebase Auth; no Android e iOS, sua persistência usa SecureStore.” |
-| 0:50–1:20 | **Home e análises:** mostrar saldo, ocultação do valor, recentes e uma visão gráfica. “O dashboard resume as movimentações e permite analisar períodos.” |
-| 1:20–2:30 | **Transação e recibo:** mostrar brevemente uma validação de formulário, criar uma movimentação sintética com recibo e editar o registro. “Os valores são validados e persistidos no Firestore; o recibo é armazenado no Storage.” |
-| 2:30–3:05 | **Extrato:** filtrar por período/categoria ou tipo e avançar a paginação. “A consulta é filtrada e paginada por cursor, sempre no escopo do usuário autenticado.” |
-| 3:05–3:35 | **Firebase:** mostrar Auth, o documento sintético no Firestore e o recibo no Storage, ocultando e-mails, UIDs, identificadores e qualquer dado real. “As regras de acesso são testadas no Emulator Suite.” |
-| 3:35–4:25 | **Evolução da Fase 4:** mostrar rapidamente a estrutura por camadas, o resultado verde da CI e a evidência de pré-carregamento. “A Home observa apenas as cinco transações mais recentes; o cache é invalidado nas alterações. A comparação Android foi exploratória: 781 ms sem pré-carregar e 490 ms com pré-carregamento, em cinco amostras por cenário num emulador de desenvolvimento.” |
-| 4:25–4:50 | **Limites e encerramento:** “A medição não é de produção nem mede custo Firestore. A criptografia em trânsito e em repouso é gerenciada pelo Firebase; não afirmamos criptografia ponta a ponta. Obrigado.” |
-
-Ensaiar com dados sintéticos e uma conta descartável; preparar previamente um recibo sem informação pessoal e os estados de cadastro/recuperação. Não exibir credenciais, dados financeiros reais, URLs de recibo, chaves ou tokens. Se a disciplina exigir vídeos separados, dividir a demonstração por fase e confirmar o limite de duração de cada entrega.
-
 ### Fechamento antes da entrega
 
-- O vídeo permanece pendente.
 - A limpeza do cache no logout é implementada; executar uma verificação final com troca de conta/UID antes de afirmar que essa fronteira foi demonstrada de ponta a ponta.
 - A triagem aprofundada dos alertas de dependências não é critério de fechamento acadêmico; o resultado conhecido e seus limites estão registrados em Segurança. Reavaliar antes de produção ou uso com dados financeiros reais.
-- Confirmar se a rubrica pede vídeo separado para a Fase 4 ou criptografia ponta a ponta/gerenciada pelo cliente. Não implementar criptografia própria sem requisito explícito, modelo de ameaça e gestão segura de chaves.
+- Não implementar criptografia própria sem requisito explícito, modelo de ameaça e gestão segura de chaves.
